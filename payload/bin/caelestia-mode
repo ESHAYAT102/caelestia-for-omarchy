@@ -59,8 +59,12 @@ mkdir -p "$state_dir"
 
 case "$mode" in
   on)
+    # Re-running "on" must not restore an older snapshot over live edits.
+    if [[ $(cat "$mode_file" 2>/dev/null || true) == caelestia && -f $bindings ]]; then
+      cp -a "$bindings" "$bindings_caelestia"
+    fi
     if [[ -f $bindings_overlay && -f $bindings_omarchy ]] &&
-       ! grep -q 'Caelestia launcher' "$bindings_caelestia" 2>/dev/null; then
+       ! grep -q '^-- Caelestia-only overrides\.' "$bindings_caelestia" 2>/dev/null; then
       { cat "$bindings_omarchy"; printf '\n'; cat "$bindings_overlay"; } > "$bindings_caelestia"
     fi
     [[ -e $bindings_caelestia ]] || cp -a "$bindings" "$bindings_caelestia"
@@ -91,7 +95,11 @@ case "$mode" in
     printf 'Caelestia mode enabled.\n'
     ;;
   off)
-    cp -a "$bindings" "$bindings_caelestia"
+    if [[ $(cat "$mode_file" 2>/dev/null || true) != omarchy ]]; then
+      cp -a "$bindings" "$bindings_caelestia"
+    else
+      cp -a "$bindings" "$bindings_omarchy"
+    fi
     [[ -e $bindings_omarchy ]] || cp -a "$bindings" "$bindings_omarchy"
     cp -a "$bindings_omarchy" "$bindings"
 

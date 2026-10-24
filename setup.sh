@@ -36,6 +36,18 @@ install_payload() {
 
 mkdir -p "$STATE" "$HOME/.local/bin" "$HOME/.local/share/icons/Caelestia-MacOS" "$HOME/.config/caelestia" "$HOME/.config/omarchy/bridges/caelestia" "$HOME/.config/omarchy/plugins/thepiratefox.nullbar" "$HOME/.config/systemd/user"
 
+# The dotfiles installer replaces bindings.lua. Capture the user's live edits
+# before running it, and restore the same mode's bindings afterwards.
+if [[ -f $HOME/.config/hypr/bindings.lua ]]; then
+  current_mode="$(cat "$STATE/mode" 2>/dev/null || true)"
+  if [[ $current_mode == caelestia ]] ||
+     { [[ $current_mode != omarchy ]] && grep -q '^-- Caelestia-only overrides\.' "$HOME/.config/hypr/bindings.lua"; }; then
+    cp -a "$HOME/.config/hypr/bindings.lua" "$STATE/bindings.caelestia.lua"
+  else
+    cp -a "$HOME/.config/hypr/bindings.lua" "$STATE/bindings.omarchy.lua"
+  fi
+fi
+
 go -C "$ROOT" build -o "$HOME/.local/bin/caelestia-confetti" ./cmd/caelestia-confetti
 
 for file in "$ROOT"/payload/bin/*; do
@@ -156,19 +168,23 @@ install_payload "$ROOT/payload/config/icons/Caelestia-MacOS/index.theme" "$HOME/
 install_payload "$ROOT/thepiratefox.nullbar/manifest.json" "$HOME/.config/omarchy/plugins/thepiratefox.nullbar/manifest.json"
 install_payload "$ROOT/thepiratefox.nullbar/Bar.qml" "$HOME/.config/omarchy/plugins/thepiratefox.nullbar/Bar.qml"
 
-if [[ -f $HOME/.config/hypr/bindings.lua && ! -f $STATE/bindings.pre-caelestia.lua ]]; then
-  cp -a "$HOME/.config/hypr/bindings.lua" "$STATE/bindings.pre-caelestia.lua"
-fi
 [[ -f $DOTFILES_DIR/config/hypr/bindings.lua ]] || {
   printf 'Dotfiles checkout has no config/hypr/bindings.lua\n' >&2
   exit 1
 }
-sed "s#/home/esh#$HOME#g" "$DOTFILES_DIR/config/hypr/bindings.lua" > "$STATE/bindings.omarchy.lua"
-cp -a "$STATE/bindings.omarchy.lua" "$STATE/bindings.caelestia.lua"
-printf '\n' >> "$STATE/bindings.caelestia.lua"
-sed "s#/home/esh#$HOME#g" "$ROOT/payload/config/hypr/bindings.caelestia-overlay.lua" >> "$STATE/bindings.caelestia.lua"
+if [[ ! -f $STATE/bindings.omarchy.lua ]]; then
+  sed "s#/home/esh#$HOME#g" "$DOTFILES_DIR/config/hypr/bindings.lua" > "$STATE/bindings.omarchy.lua"
+fi
+if [[ ! -f $STATE/bindings.caelestia.lua ]]; then
+  { cat "$STATE/bindings.omarchy.lua"; printf '\n';
+    sed "s#/home/esh#$HOME#g" "$ROOT/payload/config/hypr/bindings.caelestia-overlay.lua"; } > "$STATE/bindings.caelestia.lua"
+fi
 install_payload "$ROOT/payload/config/hypr/bindings.caelestia-overlay.lua" "$PREFIX/bindings.caelestia-overlay.lua"
-cp -a "$STATE/bindings.caelestia.lua" "$HOME/.config/hypr/bindings.lua"
+if [[ $(cat "$STATE/mode" 2>/dev/null || true) == omarchy ]]; then
+  cp -a "$STATE/bindings.omarchy.lua" "$HOME/.config/hypr/bindings.lua"
+else
+  cp -a "$STATE/bindings.caelestia.lua" "$HOME/.config/hypr/bindings.lua"
+fi
 
 install_payload "$ROOT/hooks/theme-set.d/50-caelestia-scheme" "$HOME/.config/omarchy/hooks/theme-set.d/50-caelestia-scheme" 755
 
