@@ -47,6 +47,9 @@ caelestia_bind("SUPER + CTRL + L", "Toggle workspace layout",
   "caelestia-workspace-layout-toggle")
 caelestia_bind("code:248", "Crush", "uwsm app -- $TERMINAL -e crush --yolo")
 caelestia_bind("SUPER + SHIFT + RETURN", "Alternative Terminal", "terax")
+caelestia_bind("SUPER + grave", "Toggle scratchpad", hl.dsp.workspace.toggle_special("special"))
+caelestia_bind("SUPER + SHIFT + grave", "Move window to scratchpad",
+  hl.dsp.window.move({ workspace = "special:special", follow = false }))
 caelestia_bind("SUPER + I", "Settings",
   "qs -p $HOME/.local/share/caelestia-shell/qs ipc call nexus open")
 caelestia_bind("SUPER + ALT + SPACE", "Confetti",
