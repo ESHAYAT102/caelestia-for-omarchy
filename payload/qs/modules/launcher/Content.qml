@@ -102,10 +102,10 @@ Item {
 
         Keys.onPressed: event => {
             if (list.showClipboard) {
-                if (event.key === Qt.Key_Delete && event.modifiers & Qt.ShiftModifier) {
+                if (event.key === Qt.Key_D && event.modifiers === (Qt.ControlModifier | Qt.ShiftModifier)) {
                     list.currentList?.clearHistory();
                     event.accepted = true;
-                } else if (event.key === Qt.Key_Delete && event.modifiers & Qt.ControlModifier) {
+                } else if (event.key === Qt.Key_D && event.modifiers === Qt.ControlModifier) {
                     list.currentList?.deleteEntry(list.currentList?.currentItem?.modelData ?? null);
                     event.accepted = true;
                 }

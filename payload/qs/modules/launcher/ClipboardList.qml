@@ -165,10 +165,10 @@ StyledListView {
     }
 
     Keys.onPressed: event => {
-        if (event.key === Qt.Key_Delete && event.modifiers & Qt.ShiftModifier) {
+        if (event.key === Qt.Key_D && event.modifiers === (Qt.ControlModifier | Qt.ShiftModifier)) {
             root.clearHistory();
             event.accepted = true;
-        } else if (event.key === Qt.Key_Delete) {
+        } else if (event.key === Qt.Key_D && event.modifiers === Qt.ControlModifier) {
             root.deleteEntry(currentItem?.modelData ?? null);
             event.accepted = true;
         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {

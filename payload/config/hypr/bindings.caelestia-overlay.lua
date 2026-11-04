@@ -9,8 +9,8 @@ local caelestia_repeat_locked = { locked = true, repeating = true }
 
 caelestia_bind("SUPER + V", "Caelestia clipboard",
   "$HOME/.local/bin/caelestia-clipboard-toggle")
-caelestia_bind("SUPER + CTRL + V", "Caelestia clipboard",
-  "$HOME/.local/bin/caelestia-clipboard-toggle")
+hl.unbind("SUPER + CTRL + V")
+hl.unbind("SUPER + M")
 caelestia_bind("SUPER + period", "Caelestia emoji picker",
   "$HOME/.local/bin/caelestia-launcher-type '>emoji '")
 caelestia_bind("SUPER + CTRL + E", "Caelestia emoji picker",

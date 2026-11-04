@@ -6,7 +6,7 @@ A complete Caelestia desktop-shell integration for Omarchy 4 without replacing O
 
 - Caelestia bar, launcher, dashboard, OSD, lock screen, notifications, wallpaper rendering, and dynamic wallpaper colors.
 - Omarchy wallpaper, Plymouth unlock screens, package tools, screenshots, clipboard history, and system utilities.
-- Native launcher clipboard history with `Delete` for one entry and `Shift+Delete` for all entries.
+- Native launcher clipboard history with `Ctrl+D` for one entry and `Ctrl+Shift+D` for all entries.
 - Native launcher wallpaper and Omarchy unlock-screen pickers.
 - Native Go confetti overlay with queued multi-monitor bursts.
 - Nexus navigation and About page show the discovered Omarchy plugin count.
