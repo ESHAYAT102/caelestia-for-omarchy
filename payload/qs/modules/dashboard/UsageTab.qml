@@ -82,7 +82,7 @@ Item {
 
             name: qsTr("Claude")
             icon: "auto_awesome"
-            accent: Colours.palette.m3primary
+            accent: Colours.palette.m3tertiary
             info: root.usage?.claude ?? null
         }
 
@@ -91,7 +91,7 @@ Item {
 
             name: qsTr("Codex")
             icon: "terminal"
-            accent: Colours.palette.m3tertiary
+            accent: Colours.palette.m3primary
             info: root.usage?.codex ?? null
         }
     }
