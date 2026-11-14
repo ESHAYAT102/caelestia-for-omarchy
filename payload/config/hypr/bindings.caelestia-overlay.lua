@@ -95,7 +95,7 @@ o.bind("XF86AudioPlay", "Play",
 o.bind("XF86AudioPrev", "Previous track",
   "qs -p $HOME/.local/share/caelestia-shell/qs ipc call mpris previous", { locked = true })
 caelestia_bind("XF86Display", "Caelestia dashboard",
-  "qs -p $HOME/.local/share/caelestia-shell/qs ipc call drawers openDashboardTab dashboard")
+  "qs -p $HOME/.local/share/caelestia-shell/qs ipc call drawers toggle dashboard")
 
 for _, keys in ipairs({
   "SUPER + SPACE", "SUPER + CTRL + SPACE", "SUPER + SHIFT + SPACE",
