@@ -132,13 +132,14 @@ Item {
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: Tokens.spacing.medium
+            // Same as the panel's own padding (root margins + view wrapper margins).
+            spacing: Tokens.padding.large * 2
 
             UsageCard {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
 
-                label: qsTr("5-hour")
+                label: qsTr("5 Hour")
                 accent: provider.accent
                 bucket: provider.info?.ok ? provider.info.session : null
                 error: provider.info && !provider.info.ok ? provider.info.error : ""
@@ -188,10 +189,14 @@ Item {
             spacing: Tokens.spacing.large
 
             CircularProgress {
+                id: ring
+
                 Layout.alignment: Qt.AlignVCenter
 
                 fgColour: card.tint
                 value: card.fraction
+                // Keep the arc's end pinned at 12 o'clock so it shrinks from its start.
+                startAngle: -90 - Math.round(ring.clampedVal * 360)
                 implicitSize: 76
                 strokeWidth: Tokens.sizes.dashboard.resourceProgressThickness
 
