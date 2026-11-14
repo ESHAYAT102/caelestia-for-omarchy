@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""Print Claude and Codex plan usage as JSON for the dashboard "Usage" tab.
+
+Both numbers come from the CLIs themselves, with no web requests of our own:
+  * Claude: `claude -p "/usage"` (Claude Code's own usage report, parsed)
+  * Codex:  `codex app-server` over stdio, asking `account/rateLimits/read`
+
+Output:
+  {"claude": {"ok": true, "plan": "pro", "session": {"percent": 38, "resets_at": 1794...},
+              "weekly": {...}},
+   "codex":  {"ok": true, "plan": "plus", "session": {...}, "weekly": {...}}}
+`percent` is how much is USED. On failure a provider is {"ok": false, "error": "..."};
+if an earlier good answer exists it is returned with "stale": true instead.
+"""
+import json
+import os
+import re
+import select
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+
+HOME = os.path.expanduser("~")
+CACHE_DIR = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.join(HOME, ".cache")), "caelestia-usage")
+CACHE = os.path.join(CACHE_DIR, "usage.json")
+FRESH = 90  # seconds a cached answer is reused without spawning the CLIs again
+
+
+def window(percent, resets_at):
+    if percent is None:
+        return None
+    return {"percent": round(float(percent)), "resets_at": resets_at}
+
+
+# --- Claude -----------------------------------------------------------------
+
+RESET_RE = re.compile(r"resets\s+([A-Z][a-z]{2})\s+(\d{1,2}),\s+(\d{1,2})(?::(\d{2}))?\s*([ap]m)", re.I)
+
+
+def parse_reset(text):
+    """'resets Nov 14, 11:30pm (Asia/Dhaka)' -> epoch seconds, in local time."""
+    m = RESET_RE.search(text)
+    if not m:
+        return None
+    mon, day, hour, minute, ampm = m.groups()
+    hour = int(hour) % 12 + (12 if ampm.lower() == "pm" else 0)
+    now = datetime.now()
+    try:
+        when = datetime.strptime(f"{mon} {int(day)} {now.year}", "%b %d %Y").replace(
+            hour=hour, minute=int(minute or 0)
+        )
+    except ValueError:
+        return None
+    if (now - when).days > 180:  # a reset can't be months in the past: it is next year's
+        when = when.replace(year=now.year + 1)
+    return int(when.timestamp())
+
+
+def claude_plan():
+    try:
+        with open(os.path.join(HOME, ".claude", ".credentials.json")) as fh:
+            return json.load(fh)["claudeAiOauth"].get("subscriptionType") or ""
+    except (OSError, KeyError, ValueError):
+        return ""
+
+
+def claude():
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    try:
+        out = subprocess.run(
+            ["claude", "-p", "/usage", "--no-session-persistence"],
+            capture_output=True, text=True, timeout=60, cwd=CACHE_DIR,
+        )
+    except FileNotFoundError:
+        return {"ok": False, "error": "claude CLI not found"}
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "error": "claude timed out"}
+
+    text = out.stdout
+    session = week = None
+    for line in text.splitlines():
+        m = re.match(r"\s*Current (session|week \(all models\)):\s*(\d+(?:\.\d+)?)%\s*used(.*)", line)
+        if not m:
+            continue
+        w = window(m.group(2), parse_reset(m.group(3)))
+        if m.group(1) == "session":
+            session = w
+        else:
+            week = w
+    if session is None and week is None:
+        msg = text.strip().splitlines()[0] if text.strip() else "no usage reported"
+        return {"ok": False, "error": msg[:90]}
+    return {"ok": True, "plan": claude_plan(), "session": session, "weekly": week}
+
+
+# --- Codex ------------------------------------------------------------------
+
+def codex():
+    try:
+        proc = subprocess.Popen(
+            ["codex", "app-server"],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+        )
+    except FileNotFoundError:
+        return {"ok": False, "error": "codex CLI not found"}
+
+    def send(obj):
+        proc.stdin.write(json.dumps(obj) + "\n")
+        proc.stdin.flush()
+
+    def reply(want, timeout=30):
+        end = time.time() + timeout
+        while time.time() < end:
+            ready, _, _ = select.select([proc.stdout], [], [], 1)
+            if not ready:
+                continue
+            line = proc.stdout.readline()
+            if not line:
+                return None
+            try:
+                msg = json.loads(line)
+            except ValueError:
+                continue
+            if msg.get("id") == want:
+                return msg
+        return None
+
+    try:
+        send({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+              "params": {"clientInfo": {"name": "caelestia-usage", "version": "1"}}})
+        if reply(1) is None:
+            return {"ok": False, "error": "codex did not start"}
+        send({"jsonrpc": "2.0", "method": "initialized"})
+        send({"jsonrpc": "2.0", "id": 2, "method": "account/rateLimits/read",
+              "params": {"excludeResetCreditDetails": True}})
+        msg = reply(2)
+    except (BrokenPipeError, OSError):
+        return {"ok": False, "error": "codex exited"}
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+
+    if msg is None:
+        return {"ok": False, "error": "codex timed out"}
+    if "error" in msg:
+        return {"ok": False, "error": str(msg["error"].get("message", "codex error"))[:90]}
+
+    limits = (msg.get("result") or {}).get("rateLimits") or {}
+    primary, secondary = limits.get("primary") or {}, limits.get("secondary") or {}
+    return {
+        "ok": True,
+        "plan": limits.get("planType") or "",
+        "session": window(primary.get("usedPercent"), primary.get("resetsAt")),
+        "weekly": window(secondary.get("usedPercent"), secondary.get("resetsAt")),
+    }
+
+
+# --- Cache + main -----------------------------------------------------------
+
+def load_cache():
+    try:
+        with open(CACHE) as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return {}
+
+
+def save_cache(cache):
+    try:
+        os.makedirs(CACHE_DIR, exist_ok=True)
+        tmp = CACHE + ".tmp"
+        with open(tmp, "w") as fh:
+            json.dump(cache, fh)
+        os.replace(tmp, CACHE)
+    except OSError:
+        pass
+
+
+def main():
+    now = int(time.time())
+    cache = load_cache()
+    out = {"fetched_at": now}
+
+    due = {}
+    for name, fn in (("claude", claude), ("codex", codex)):
+        entry = cache.get(name) or {}
+        if entry.get("good") and now - entry.get("good_at", 0) < FRESH:
+            out[name] = entry["good"]
+        else:
+            due[name] = fn
+
+    if due:
+        with ThreadPoolExecutor(max_workers=len(due)) as pool:
+            futures = {name: pool.submit(fn) for name, fn in due.items()}
+            for name, future in futures.items():
+                result = future.result()
+                entry = cache.get(name) or {}
+                if result.get("ok"):
+                    cache[name] = {"good": result, "good_at": now}
+                    out[name] = result
+                elif entry.get("good"):
+                    out[name] = {**entry["good"], "stale": True}
+                else:
+                    out[name] = result
+
+    save_cache(cache)
+    json.dump(out, sys.stdout)
+    sys.stdout.write("\n")
+
+
+if __name__ == "__main__":
+    main()

@@ -120,7 +120,7 @@ Scope {
 
         function openDashboardTab(tab: string): void {
             const screenState = ShellState.forActive();
-            const order = ["dashboard", "media", "performance", "weather"];
+            const order = ["dashboard", "usage", "media", "performance", "weather"];
             const index = order.indexOf(tab);
             if (index < 0)
                 return;
