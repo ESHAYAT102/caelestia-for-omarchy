@@ -75,6 +75,10 @@ patch_island_plugin() {
   if [[ -f $qml ]] && ! grep -q 'function clearNotifications' "$qml"; then
     sed -i '/^    function showHistory(): string {/i\    function clearNotifications(): string {\n      notifications.clearAll()\n      return "cleared"\n    }' "$qml"
   fi
+  if [[ -f $qml ]] && ! grep -q 'function toggleFocus' "$qml"; then
+    # Same switch as the control center's Focus tile (do not disturb).
+    sed -i '/^    function showHistory(): string {/i\    function toggleFocus(): string {\n      var svc = root.shell ? root.shell.firstPartyServiceFor("omarchy.notifications") : null\n      if (!svc) return "unavailable"\n      svc.setDoNotDisturb(!svc.doNotDisturb)\n      return svc.doNotDisturb ? "on" : "off"\n    }' "$qml"
+  fi
   if [[ -f $picker ]] && ! grep -q 'layer.mipmap' "$picker"; then
     # iOS emoji font is a 160px bitmap strike; draw it large and shrink the
     # layer with mipmaps so it is not pixelated.

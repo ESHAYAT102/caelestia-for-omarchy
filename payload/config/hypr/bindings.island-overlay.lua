@@ -4,3 +4,7 @@ for _, keys in ipairs({ "SUPER + comma", "SUPER + period" }) do
   o.bind(keys, "Clear Island notifications",
     "omarchy-shell guilhermerisu.island clearNotifications")
 end
+
+hl.unbind("SUPER + CTRL + comma")
+o.bind("SUPER + CTRL + comma", "Toggle Island focus",
+  "omarchy-shell guilhermerisu.island toggleFocus")
