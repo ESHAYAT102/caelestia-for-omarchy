@@ -41,6 +41,7 @@ def main():
             _, _, etype, code, value = EVENT.unpack_from(data, i)
             if etype == EV_KEY and code == KEY_RFKILL and value == 1 and time.time() - last > 2:
                 last = time.time()
+                print("airplane key pressed, running update", flush=True)
                 subprocess.Popen(COMMAND, start_new_session=True)
 
 
