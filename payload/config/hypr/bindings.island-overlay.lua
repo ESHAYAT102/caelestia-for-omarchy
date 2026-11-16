@@ -27,3 +27,5 @@ o.bind("XF86Display", "Show/hide Island",
   "omarchy-shell guilhermerisu.island toggleAutoHide")
 hl.unbind("SUPER + CTRL + A")
 o.bind("SUPER + CTRL + A", "Audio", "omarchy-shell guilhermerisu.island show audio")
+-- Omanote's SUPER + Z isn't wanted with the island.
+hl.unbind("SUPER + Z")
