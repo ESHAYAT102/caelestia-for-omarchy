@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turn the airplane-mode key into the system update, in island mode.
+"""Turn the airplane-mode key into "open T3 Code" (focus it if it is open), in island mode.
 
 The kernel's rfkill-input handler toggles every radio itself when it sees
 KEY_RFKILL, before any compositor binding runs, so a binding can't stop it.
@@ -13,7 +13,8 @@ KEY_RFKILL = 247
 EVIOCGRAB = 0x40044590
 EV_KEY = 1
 EVENT = struct.Struct("llHHi")  # struct input_event on 64-bit
-COMMAND = ["omarchy-launch-floating-terminal-with-presentation", "caelestia-update-all"]
+COMMAND = ["omarchy-launch-or-focus", "T3Code",
+           "uwsm-app -- " + os.path.expanduser("~/.local/share/t3code/T3-Code.AppImage")]
 
 
 def find_device():
@@ -41,7 +42,7 @@ def main():
             _, _, etype, code, value = EVENT.unpack_from(data, i)
             if etype == EV_KEY and code == KEY_RFKILL and value == 1 and time.time() - last > 2:
                 last = time.time()
-                print("airplane key pressed, running update", flush=True)
+                print("airplane key pressed, opening T3 Code", flush=True)
                 subprocess.Popen(COMMAND, start_new_session=True)
 
 
