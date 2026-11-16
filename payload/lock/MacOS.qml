@@ -138,7 +138,7 @@ DesignBase {
       anchors.horizontalCenter: parent.horizontalCenter
       text: {
         var h = lock.now.getHours()
-        if (lock.twelveHour) h = h % 12 === 0 ? 12 : h % 12
+        h = h % 12 === 0 ? 12 : h % 12
         var m = lock.now.getMinutes()
         var sec = lock.now.getSeconds()
         return h + ":" + (m < 10 ? "0" + m : m) + ":" + (sec < 10 ? "0" + sec : sec)
