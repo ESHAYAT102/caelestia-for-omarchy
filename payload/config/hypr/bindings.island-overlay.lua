@@ -29,3 +29,9 @@ hl.unbind("SUPER + CTRL + A")
 o.bind("SUPER + CTRL + A", "Audio", "omarchy-shell guilhermerisu.island show audio")
 -- Omanote's SUPER + Z isn't wanted with the island.
 hl.unbind("SUPER + Z")
+
+-- Airplane mode key: fly to the new version (the same update as the Control
+-- Center's update button).
+hl.unbind("XF86RFKill")
+o.bind("XF86RFKill", "Update system",
+  "omarchy-launch-floating-terminal-with-presentation caelestia-update-all")
