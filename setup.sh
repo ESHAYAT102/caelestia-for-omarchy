@@ -164,6 +164,7 @@ python -m venv "$PREFIX/cli-venv"
 
 install_payload "$ROOT/systemd/user/caelestia-shell.service" "$HOME/.config/systemd/user/caelestia-shell.service"
 install_payload "$ROOT/systemd/user/caelestia-confetti.service" "$HOME/.config/systemd/user/caelestia-confetti.service"
+install_payload "$ROOT/systemd/user/caelestia-rfkill-key.service" "$HOME/.config/systemd/user/caelestia-rfkill-key.service"
 install_payload "$ROOT/payload/config/icons/Caelestia-MacOS/index.theme" "$HOME/.local/share/icons/Caelestia-MacOS/index.theme"
 install_payload "$ROOT/thepiratefox.nullbar/manifest.json" "$HOME/.config/omarchy/plugins/thepiratefox.nullbar/manifest.json"
 install_payload "$ROOT/thepiratefox.nullbar/Bar.qml" "$HOME/.config/omarchy/plugins/thepiratefox.nullbar/Bar.qml"
@@ -189,6 +190,10 @@ install_payload "$ROOT/payload/lock/MacOS.qml" "$PREFIX/lock/MacOS.qml"
 install_payload "$ROOT/payload/polkit/PolkitAgent.qml" "$PREFIX/polkit/PolkitAgent.qml"
 install_payload "$ROOT/payload/shell/sudo-island.sh" "$PREFIX/shell/sudo-island.sh"
 install_payload "$ROOT/payload/bin/caelestia-askpass" "$HOME/.local/bin/caelestia-askpass" 755
+install_payload "$ROOT/payload/bin/caelestia-rfkill-key" "$HOME/.local/bin/caelestia-rfkill-key" 755
+if [[ ! -f /etc/udev/rules.d/70-caelestia-rfkill-key.rules ]]; then
+  echo "Airplane-mode key (island mode): run  sudo install -Dm644 $ROOT/payload/udev/70-caelestia-rfkill-key.rules /etc/udev/rules.d/ && sudo udevadm trigger --subsystem-match=input"
+fi
 install_payload "$ROOT/payload/island/zapfast/ZapFastAddon.qml" "$PREFIX/island/zapfast/ZapFastAddon.qml"
 install_payload "$ROOT/payload/island/zapfast/ZapFastPill.qml" "$PREFIX/island/zapfast/ZapFastPill.qml"
 install_payload "$ROOT/payload/island/polkit/PolkitAddon.qml" "$PREFIX/island/polkit/PolkitAddon.qml"

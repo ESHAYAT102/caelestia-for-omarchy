@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Turn the airplane-mode key into the system update, in island mode.
+
+The kernel's rfkill-input handler toggles every radio itself when it sees
+KEY_RFKILL, before any compositor binding runs, so a binding can't stop it.
+Grabbing the "Wireless hotkeys" input device (EVIOCGRAB) takes the key away
+from that handler: nothing is switched off, and this runs the update instead.
+Needs read access to the device (the udev rule, uaccess), see setup.sh.
+"""
+import fcntl, glob, os, struct, subprocess, sys, time
+
+KEY_RFKILL = 247
+EVIOCGRAB = 0x40044590
+EV_KEY = 1
+EVENT = struct.Struct("llHHi")  # struct input_event on 64-bit
+COMMAND = ["omarchy-launch-floating-terminal-with-presentation", "caelestia-update-all"]
+
+
+def find_device():
+    for path in sorted(glob.glob("/sys/class/input/event*")):
+        try:
+            with open(os.path.join(path, "device/name")) as f:
+                if f.read().strip() == "Wireless hotkeys":
+                    return "/dev/input/" + os.path.basename(path)
+        except OSError:
+            pass
+    return None
+
+
+def main():
+    dev = find_device()
+    if not dev:
+        print("caelestia-rfkill-key: no 'Wireless hotkeys' device", file=sys.stderr)
+        return 0  # nothing to grab on this machine
+    fd = os.open(dev, os.O_RDONLY)
+    fcntl.ioctl(fd, EVIOCGRAB, 1)
+    last = 0.0
+    while True:
+        data = os.read(fd, EVENT.size * 16)
+        for i in range(0, len(data) - EVENT.size + 1, EVENT.size):
+            _, _, etype, code, value = EVENT.unpack_from(data, i)
+            if etype == EV_KEY and code == KEY_RFKILL and value == 1 and time.time() - last > 2:
+                last = time.time()
+                subprocess.Popen(COMMAND, start_new_session=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -213,6 +213,20 @@ leave_island_lock() {
 
 mkdir -p "$state_dir"
 
+# The airplane-mode key runs the system update in island mode. The kernel
+# toggles the radios itself on that key, so a service grabs the key's input
+# device (it needs the udev rule from setup, otherwise it is left alone).
+airplane_key() {
+  local svc=caelestia-rfkill-key.service
+  if [[ $1 == on ]]; then
+    [[ -f $HOME/.config/systemd/user/$svc && -f /etc/udev/rules.d/70-caelestia-rfkill-key.rules ]] || return 0
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+    systemctl --user enable --now "$svc" >/dev/null 2>&1 || true
+  else
+    systemctl --user disable --now "$svc" >/dev/null 2>&1 || true
+  fi
+}
+
 case "$mode" in
   on)
     # Re-running "on" must not restore an older snapshot over live edits.
@@ -224,6 +238,7 @@ case "$mode" in
     fi
     park_island_bindings
     leave_island_lock
+    airplane_key off
     if [[ -f $bindings_overlay && -f $bindings_omarchy ]] &&
        ! grep -q '^-- Caelestia-only overrides\.' "$bindings_caelestia" 2>/dev/null; then
       { cat "$bindings_omarchy"; printf '\n'; cat "$bindings_overlay"; } > "$bindings_caelestia"
@@ -268,6 +283,7 @@ case "$mode" in
     cp -a "$bindings_omarchy" "$bindings"
 
     leave_island_lock
+    airplane_key off
     systemctl --user disable --now "$unit" >/dev/null 2>&1 || true
     write_json '
         del(.bar.id)
@@ -329,6 +345,7 @@ case "$mode" in
 
     patch_island_plugin
     enter_island_lock
+    airplane_key on
     systemctl --user disable --now "$unit" >/dev/null 2>&1 || true
     write_json '
         .bar.id = "guilhermerisu.island"

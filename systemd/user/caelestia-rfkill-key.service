@@ -1,0 +1,10 @@
+[Unit]
+Description=Airplane-mode key runs the system update (island mode)
+
+[Service]
+ExecStart=%h/.local/bin/caelestia-rfkill-key
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
