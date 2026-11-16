@@ -333,3 +333,47 @@ if os.path.isfile(player_qml):
   old = "        Layout.topMargin: 10\n        color: player.host.nowPlaying.tint"
   if old in s:
     write(player_qml, s.replace(old, old.replace("topMargin: 10", "topMargin: 13.5"), 1))
+
+# --- update button in the control center ---------------------------------------------
+# Beside the pencil and the settings gear: the same as the Caelestia update
+# popout's button, a floating terminal running caelestia-update-all.
+cc_qml = os.path.join(plugin, "views/control-center/ControlCenter.qml")
+if os.path.isfile(cc_qml):
+  s = read(cc_qml)
+  marker = '        onClicked: cc.host.view = "settings"\n      }\n    }\n'
+  button = '''    Rectangle {
+      id: updateButton
+      scale: updateMouse.pressed ? 0.92 : 1
+      Behavior on scale { MotionAnimation { theme: cc.host.theme; pace: updateMouse.pressed ? "press" : "standard" } }
+      Layout.preferredWidth: 28
+      Layout.preferredHeight: 28
+      radius: 14
+      color: updateTip.hovered ? cc.well : "transparent"
+      Behavior on color { MotionColorAnimation { theme: cc.host.theme } }
+      Tooltip { id: updateTip; theme: cc.host.theme; text: "Update system" }
+      Text {
+        anchors.centerIn: parent
+        text: "\U000f06b0"
+        color: cc.text
+        font.family: cc.iconFont
+        font.pixelSize: cc.host.theme.px(15)
+      }
+      MouseArea {
+        id: updateMouse
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: {
+          Quickshell.execDetached(["omarchy-launch-floating-terminal-with-presentation", "caelestia-update-all"])
+          cc.host.view = "rest"
+        }
+      }
+    }
+'''
+  if "id: updateButton" not in s and marker in s:
+    s = s.replace(marker, marker + button, 1)
+    if "\nimport Quickshell\n" not in s:
+      s = s.replace("import QtQuick.Layouts\n", "import QtQuick.Layouts\nimport Quickshell\n", 1)
+    write(cc_qml, s)
+  elif "id: updateButton" not in s:
+    print("patch-island: control center header not found; update button not added", file=sys.stderr)
