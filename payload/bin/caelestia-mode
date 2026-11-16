@@ -309,7 +309,7 @@ case "$mode" in
     fi
     # The ZapFast call widget is an addon; turn it on (its other options stay).
     if [[ -f $HOME/.config/omarchy/island.json ]]; then
-      jq '.addons.zapfast = true' "$HOME/.config/omarchy/island.json" > "$HOME/.config/omarchy/island.json.tmp" &&
+      jq '.addons.zapfast = true | .addons.polkit = true' "$HOME/.config/omarchy/island.json" > "$HOME/.config/omarchy/island.json.tmp" &&
         cat "$HOME/.config/omarchy/island.json.tmp" > "$HOME/.config/omarchy/island.json"
       rm -f "$HOME/.config/omarchy/island.json.tmp"
     fi

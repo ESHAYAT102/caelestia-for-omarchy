@@ -241,3 +241,23 @@ if os.path.isdir(zap_src) and os.path.isfile(addons_qml):
       write(addons_qml, s.replace(marker, entry + marker, 1))
     else:
       print("patch-island: Addons.qml marker not found; ZapFast widget not registered", file=sys.stderr)
+
+# --- polkit password prompt ---------------------------------------------------
+# An addon (addons/polkit) with a view the notch morphs into for pkexec/polkit
+# password prompts (the esh.polkit agent publishes them, see payload/polkit).
+polkit_src = os.path.join(src, "polkit")
+if os.path.isdir(polkit_src) and os.path.isfile(addons_qml):
+  dest = os.path.join(plugin, "addons/polkit")
+  os.makedirs(dest, exist_ok=True)
+  for name in os.listdir(polkit_src):
+    shutil.copyfile(os.path.join(polkit_src, name), os.path.join(dest, name))
+  s = read(addons_qml)
+  if 'id: "polkit"' not in s:
+    entry = (
+      '    { id: "polkit", name: "Password Prompt", icon: "\\U000f033e", color: "#5e5ce6", default: true, source: "polkit/PolkitAddon.qml",\n'
+      '      description: "The password prompt for privileged actions, in the island" },\n')
+    marker = "    // Before the timer, so a call holds the island over a countdown.\n"
+    if marker in s:
+      write(addons_qml, s.replace(marker, entry + marker, 1))
+    else:
+      print("patch-island: Addons.qml marker not found; polkit prompt not registered", file=sys.stderr)

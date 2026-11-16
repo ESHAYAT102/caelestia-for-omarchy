@@ -189,6 +189,8 @@ install_payload "$ROOT/payload/lock/MacOS.qml" "$PREFIX/lock/MacOS.qml"
 install_payload "$ROOT/payload/polkit/PolkitAgent.qml" "$PREFIX/polkit/PolkitAgent.qml"
 install_payload "$ROOT/payload/island/zapfast/ZapFastAddon.qml" "$PREFIX/island/zapfast/ZapFastAddon.qml"
 install_payload "$ROOT/payload/island/zapfast/ZapFastPill.qml" "$PREFIX/island/zapfast/ZapFastPill.qml"
+install_payload "$ROOT/payload/island/polkit/PolkitAddon.qml" "$PREFIX/island/polkit/PolkitAddon.qml"
+install_payload "$ROOT/payload/island/polkit/PolkitView.qml" "$PREFIX/island/polkit/PolkitView.qml"
 if [[ $(cat "$STATE/mode" 2>/dev/null || true) == omarchy ]]; then
   cp -a "$STATE/bindings.omarchy.lua" "$HOME/.config/hypr/bindings.lua"
 elif [[ $(cat "$STATE/mode" 2>/dev/null || true) == island ]]; then

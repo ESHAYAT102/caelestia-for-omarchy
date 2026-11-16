@@ -98,6 +98,7 @@ Item {
   }
 
   function beginFlow() {
+    seq = seq + 1
     closeTimer.stop()
     closing = false
     submitted = false
@@ -227,6 +228,70 @@ Item {
     }
   }
 
+  // ---- The island -----------------------------------------------------------
+  // The dialog is drawn by Island (its polkit view, which the notch morphs
+  // into) when it's running: this agent publishes what to show in a file under
+  // the runtime directory (private to the user) and takes its answers from
+  // another. Without an answer from Island within a moment, the notch-style
+  // window below is shown instead, so the prompt is never lost.
+  readonly property string bridgeDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/omarchy-polkit"
+  property int seq: 0
+  property bool islandAnswered: false
+  property bool fallbackShown: false
+  readonly property string stateJson: JSON.stringify({
+    seq: seq,
+    active: dialogVisible && !closing,
+    label: authorizationLabel(currentMessage),
+    fingerprint: fingerprintMode,
+    submitted: submitted,
+    error: errorFlash,
+    responseRequired: responseRequired,
+    responseVisible: responseVisible
+  })
+  onStateJsonChanged: stateFile.setText(stateJson + "\n")
+  onDialogVisibleChanged: {
+    if (dialogVisible) { islandAnswered = false; fallbackShown = false; fallbackTimer.restart() }
+    else { fallbackTimer.stop(); fallbackShown = false }
+  }
+  Process { running: true; command: ["bash", "-c", 'umask 077; mkdir -p "$1"', "bash", root.bridgeDir] }
+  FileView { id: stateFile; path: root.bridgeDir + "/state.json" }
+  Timer {
+    id: fallbackTimer
+    interval: 900
+    onTriggered: if (root.dialogVisible && !root.islandAnswered) root.fallbackShown = true
+  }
+  // The reply file may not exist yet when watching starts, which a file watch
+  // doesn't see being created: look for answers while a dialog is up.
+  Timer {
+    interval: 120
+    repeat: true
+    running: root.dialogVisible
+    onTriggered: replyFile.reload()
+  }
+  FileView {
+    id: replyFile
+    path: root.bridgeDir + "/reply.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: {
+      var reply = null
+      try { reply = JSON.parse(text()) } catch (e) { return }
+      if (!reply || reply.seq !== root.seq) return
+      if (reply.action === "ack") {
+        root.islandAnswered = true
+        root.fallbackShown = false
+      } else if (reply.action === "submit" && root.dialogVisible && root.responseRequired && !root.submitted) {
+        passwordInput.text = String(reply.password || "")
+        root.submitResponse()
+      } else if (reply.action === "cancel" && root.dialogVisible) {
+        root.cancelRequest()
+      }
+      // Passwords are not left lying around.
+      if (reply.action !== "ack") replyFile.setText("{}\n")
+    }
+  }
+
   // The dialog, as a notch: a black pill hanging from the top edge of the
   // screen, centered (the island's place), that drops in and lifts out.
   PanelWindow {
@@ -234,7 +299,7 @@ Item {
     Binding { target: panel.contentItem; property: "LayoutMirroring.enabled"; value: Commons.I18n.rightToLeft }
     Binding { target: panel.contentItem; property: "LayoutMirroring.childrenInherit"; value: true }
 
-    visible: root.dialogVisible
+    visible: root.dialogVisible && root.fallbackShown
     anchors { top: true }
     implicitWidth: 410
     implicitHeight: 150
