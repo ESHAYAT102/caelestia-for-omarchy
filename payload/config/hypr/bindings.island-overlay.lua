@@ -25,3 +25,5 @@ o.bind("SUPER + K", "Keybindings",
 hl.unbind("XF86Display")
 o.bind("XF86Display", "Show/hide Island",
   "omarchy-shell guilhermerisu.island toggleAutoHide")
+hl.unbind("SUPER + CTRL + A")
+o.bind("SUPER + CTRL + A", "Audio", "omarchy-shell guilhermerisu.island show audio")

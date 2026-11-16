@@ -261,3 +261,21 @@ if os.path.isdir(polkit_src) and os.path.isfile(addons_qml):
       write(addons_qml, s.replace(marker, entry + marker, 1))
     else:
       print("patch-island: Addons.qml marker not found; polkit prompt not registered", file=sys.stderr)
+
+# --- audio view (SUPER + CTRL + A) ---------------------------------------------
+audio_src = os.path.join(src, "audio")
+if os.path.isdir(audio_src) and os.path.isfile(addons_qml):
+  dest = os.path.join(plugin, "addons/audio")
+  os.makedirs(dest, exist_ok=True)
+  for name in os.listdir(audio_src):
+    shutil.copyfile(os.path.join(audio_src, name), os.path.join(dest, name))
+  s = read(addons_qml)
+  if 'id: "audio"' not in s:
+    entry = (
+      '    { id: "audio", name: "Audio", icon: "\\U000f057e", color: "#0a84ff", default: true, source: "audio/AudioAddon.qml",\n'
+      '      description: "Output volume from 0 to 150%, mute and outputs (show audio)" },\n')
+    marker = "    // Before the timer, so a call holds the island over a countdown.\n"
+    if marker in s:
+      write(addons_qml, s.replace(marker, entry + marker, 1))
+    else:
+      print("patch-island: Addons.qml marker not found; audio view not registered", file=sys.stderr)
