@@ -11,7 +11,6 @@ CcSection {
   id: card
   anchors.fill: parent
   title: ""
-  detail: card.stale ? "cached" : ""
 
   // The records Omarchy's own collectors keep (the same ones Island's Agents
   // pane shows), read straight from disk so the card fills in instantly; a
