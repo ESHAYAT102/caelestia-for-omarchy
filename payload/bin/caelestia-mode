@@ -113,7 +113,12 @@ PY
              -e 's/^  Component { id: soundCard; SoundCard { center: cc } }/  Component { id: usageCard; UsageCard { center: cc } }\n&/' "$cc/ControlCenter.qml"
     grep -q 'key === "usage" ? 4' "$cc/ControlLayout.qml" ||
       sed -i 's/extra: vertical ? 0 : key === "sound"/extra: vertical ? 0 : key === "usage" ? 4 : key === "sound"/' "$cc/ControlLayout.qml"
-    # Put the card right above Sound in the saved order.
+    # Plugged in counts as charging (the glance bar does the same): a nearly
+  # full battery reports "fully-charged"/"pending-charge", not "charging".
+  if [[ -f $cc/Controls.qml ]] && ! grep -q 'battery.state === UPowerDeviceState.Charging || !UPower.onBattery' "$cc/Controls.qml"; then
+    sed -i 's/hasBattery \&\& battery.state === UPowerDeviceState.Charging/hasBattery \&\& (battery.state === UPowerDeviceState.Charging || !UPower.onBattery)/' "$cc/Controls.qml"
+  fi
+  # Put the card right above Sound in the saved order.
     local isl="$HOME/.config/omarchy/island.json" tmp
     if [[ -f $isl ]] && jq -e '.controlCenterOrder | test("(^|,)usage(,|$)") | not' "$isl" >/dev/null 2>&1; then
       tmp="$(mktemp)"
