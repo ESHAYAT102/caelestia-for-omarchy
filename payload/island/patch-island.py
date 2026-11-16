@@ -320,5 +320,8 @@ wave_qml = os.path.join(plugin, "components/SoundWave.qml")
 if os.path.isfile(wave_qml):
   s = read(wave_qml)
   old = "  spacing: barWidth\n"
-  if "height: maxHeight" not in s and old in s:
-    write(wave_qml, s.replace(old, old + "  height: maxHeight\n", 1))
+  # (A Row's implicitHeight is read-only, so a layout is told the height with Layout.preferredHeight.)
+  if "Layout.preferredHeight: maxHeight" not in s and old in s:
+    s = s.replace("  implicitHeight: maxHeight\n", "").replace("  height: maxHeight\n", "")
+    s = s.replace("import QtQuick\n", "import QtQuick\nimport QtQuick.Layouts\n", 1)
+    write(wave_qml, s.replace(old, old + "  height: maxHeight\n  Layout.preferredHeight: maxHeight\n", 1))
