@@ -75,8 +75,26 @@ patch_island_plugin() {
   if [[ -f $qml ]] && ! grep -q 'function clearNotifications' "$qml"; then
     sed -i '/^    function showHistory(): string {/i\    function clearNotifications(): string {\n      notifications.clearAll()\n      return "cleared"\n    }' "$qml"
   fi
-  if [[ -f $picker ]]; then
-    sed -i 's/font.family: "Noto Color Emoji"/font.family: "Apple MFFM Color Emoji"/' "$picker"
+  if [[ -f $picker ]] && ! grep -q 'layer.mipmap' "$picker"; then
+    # iOS emoji font is a 160px bitmap strike; draw it large and shrink the
+    # layer with mipmaps so it is not pixelated.
+    python3 - "$picker" <<'PY'
+import re, sys
+p = sys.argv[1]
+s = open(p).read()
+s = s.replace('font.family: "Noto Color Emoji"', 'font.family: "Apple MFFM Color Emoji"')
+s = re.sub(r'font\.pixelSize: emojis\.host\.theme\.px\(28\)\n',
+  'font.pixelSize: 128\n'
+  '        renderType: Text.QtRendering\n'
+  '        scale: emojis.host.theme.px(36) / 128\n'
+  '        transformOrigin: Item.Center\n'
+  '        anchors.horizontalCenterOffset: 7\n'
+  '        anchors.verticalCenterOffset: 6\n'
+  '        layer.enabled: true\n'
+  '        layer.smooth: true\n'
+  '        layer.mipmap: true\n', s, count=1)
+open(p, 'w').write(s)
+PY
   fi
   # Clipboard list: Ctrl+D removes the selected entry, Ctrl+Shift+D clears all.
   local clip="$island_plugin/views/clipboard/ClipboardList.qml"
