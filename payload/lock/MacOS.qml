@@ -141,12 +141,12 @@ DesignBase {
         h = h % 12 === 0 ? 12 : h % 12
         var m = lock.now.getMinutes()
         var sec = lock.now.getSeconds()
-        return h + ":" + (m < 10 ? "0" + m : m) + ":" + (sec < 10 ? "0" + sec : sec)
+        return h + ":" + (m < 10 ? "0" + m : m) + ":" + (sec < 10 ? "0" + sec : sec) + (lock.now.getHours() < 12 ? " AM" : " PM")
       }
       color: lock.ink
       opacity: 0.92
       font.family: lock.face
-      font.pixelSize: Math.round(lock.height * 0.15)
+      font.pixelSize: Math.round(lock.height * 0.13)
       font.weight: Font.DemiBold
       font.features: { "tnum": 1 }
       style: Text.Raised
