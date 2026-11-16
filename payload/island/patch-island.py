@@ -211,3 +211,10 @@ if os.path.isfile(client_qml):
     if old in s:
       s = s.replace(old, old + "\n        if (client.blocked({ summary: e.summary, body: plain(e.body) })) continue", 1)
     write(client_qml, s)
+
+# --- overall size of the island ---------------------------------------------
+if os.path.isfile(island_qml):
+  s = read(island_qml)
+  new = re.sub(r"(readonly property real uiScale: )[0-9.]+", r"\g<1>0.7", s, count=1)
+  if new != s:
+    write(island_qml, new)
