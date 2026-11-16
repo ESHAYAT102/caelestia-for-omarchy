@@ -189,3 +189,25 @@ if os.path.isfile(pill_qml):
       "      }\n", 1)
     s = s.replace("      sourceSize.width: 100\n      sourceSize.height: 100\n", "      sourceSize.width: 128\n      sourceSize.height: 128\n", 1)
     write(pill_qml, s)
+
+# --- notifications that never show ------------------------------------------
+# Instagram DMs in the browser come with a second, generic "You have unseen
+# notifications." banner next to the real one. Drop it from the feed and the
+# history (so no banner, no pill, no entry in the control center).
+if os.path.isfile(client_qml):
+  s = read(client_qml)
+  if "function blocked(" not in s:
+    s = s.replace("  function loadFeed(raw) {",
+      "  // Notifications that are never shown.\n"
+      "  function blocked(row) {\n"
+      "    return /^instagram$/i.test(String(row.summary || \"\").trim())\n"
+      "      && /^you have unseen notifications\\.?$/i.test(String(row.body || \"\").trim())\n"
+      "  }\n\n"
+      "  function loadFeed(raw) {", 1)
+    old = "var rows = Array.isArray(parsed.active) ? parsed.active : []"
+    if old in s:
+      s = s.replace(old, "var rows = (Array.isArray(parsed.active) ? parsed.active : []).filter(function(r) { return !client.blocked(r) })", 1)
+    old = 'if (!e || typeof e !== "object" || !e.key) continue'
+    if old in s:
+      s = s.replace(old, old + "\n        if (client.blocked({ summary: e.summary, body: plain(e.body) })) continue", 1)
+    write(client_qml, s)
