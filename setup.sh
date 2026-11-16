@@ -180,8 +180,11 @@ if [[ ! -f $STATE/bindings.caelestia.lua ]]; then
     sed "s#/home/esh#$HOME#g" "$ROOT/payload/config/hypr/bindings.caelestia-overlay.lua"; } > "$STATE/bindings.caelestia.lua"
 fi
 install_payload "$ROOT/payload/config/hypr/bindings.caelestia-overlay.lua" "$PREFIX/bindings.caelestia-overlay.lua"
+install_payload "$ROOT/payload/config/hypr/bindings.island-overlay.lua" "$PREFIX/bindings.island-overlay.lua"
 if [[ $(cat "$STATE/mode" 2>/dev/null || true) == omarchy ]]; then
   cp -a "$STATE/bindings.omarchy.lua" "$HOME/.config/hypr/bindings.lua"
+elif [[ $(cat "$STATE/mode" 2>/dev/null || true) == island ]]; then
+  { cat "$STATE/bindings.omarchy.lua"; printf '\n'; cat "$PREFIX/bindings.island-overlay.lua"; } > "$HOME/.config/hypr/bindings.lua"
 else
   cp -a "$STATE/bindings.caelestia.lua" "$HOME/.config/hypr/bindings.lua"
 fi

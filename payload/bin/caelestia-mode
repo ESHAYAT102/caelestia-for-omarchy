@@ -32,6 +32,7 @@ bindings_overlay="$HOME/.local/share/caelestia-shell/bindings.caelestia-overlay.
 island_plugin="$HOME/.config/omarchy/plugins/guilhermerisu.island"
 island_live="$HOME/.config/hypr/island-bindings.lua"
 island_saved="$state_dir/island-bindings.lua"
+bindings_island_overlay="$HOME/.local/share/caelestia-shell/bindings.island-overlay.lua"
 
 fail() {
   printf 'caelestia-%s: %s\n' "$mode" "$*" >&2
@@ -61,6 +62,11 @@ wait_for_caelestia() {
   fail "Caelestia shell did not become ready"
 }
 
+# Copy a bindings file without the Island-only overlay appended in island mode.
+copy_without_island_overlay() {
+  sed '/^-- Island-only overrides\./,$d' "$1" > "$2"
+}
+
 # Park Island's keybinds (keeping live edits made in its Settings) so the
 # non-island modes get their own keys back.
 park_island_bindings() {
@@ -82,7 +88,7 @@ case "$mode" in
     if [[ $current == caelestia && -f $bindings ]]; then
       cp -a "$bindings" "$bindings_caelestia"
     elif [[ $current == island && -f $bindings ]]; then
-      cp -a "$bindings" "$bindings_omarchy"
+      copy_without_island_overlay "$bindings" "$bindings_omarchy"
     fi
     park_island_bindings
     if [[ -f $bindings_overlay && -f $bindings_omarchy ]] &&
@@ -122,7 +128,7 @@ case "$mode" in
     if [[ $current != omarchy && $current != island ]]; then
       cp -a "$bindings" "$bindings_caelestia"
     else
-      cp -a "$bindings" "$bindings_omarchy"
+      copy_without_island_overlay "$bindings" "$bindings_omarchy"
     fi
     park_island_bindings
     [[ -e $bindings_omarchy ]] || cp -a "$bindings" "$bindings_omarchy"
@@ -153,10 +159,13 @@ case "$mode" in
     if [[ $current == caelestia ]]; then
       cp -a "$bindings" "$bindings_caelestia"
     elif [[ $current == omarchy || $current == island ]]; then
-      cp -a "$bindings" "$bindings_omarchy"
+      copy_without_island_overlay "$bindings" "$bindings_omarchy"
     fi
-    [[ -e $bindings_omarchy ]] || cp -a "$bindings" "$bindings_omarchy"
+    [[ -e $bindings_omarchy ]] || copy_without_island_overlay "$bindings" "$bindings_omarchy"
     cp -a "$bindings_omarchy" "$bindings"
+    if [[ -f $bindings_island_overlay ]]; then
+      { printf '\n'; cat "$bindings_island_overlay"; } >> "$bindings"
+    fi
     # Island's setup wrote its keybinds on first run; reuse them on later switches.
     if [[ -f $island_saved && ! -f $island_live ]]; then
       cp -a "$island_saved" "$island_live"
