@@ -187,6 +187,8 @@ install_payload "$ROOT/payload/island/PluginPicker.qml" "$PREFIX/island/PluginPi
 install_payload "$ROOT/payload/island/patch-island.py" "$PREFIX/island/patch-island.py" 755
 install_payload "$ROOT/payload/lock/MacOS.qml" "$PREFIX/lock/MacOS.qml"
 install_payload "$ROOT/payload/polkit/PolkitAgent.qml" "$PREFIX/polkit/PolkitAgent.qml"
+install_payload "$ROOT/payload/shell/sudo-island.sh" "$PREFIX/shell/sudo-island.sh"
+install_payload "$ROOT/payload/bin/caelestia-askpass" "$HOME/.local/bin/caelestia-askpass" 755
 install_payload "$ROOT/payload/island/zapfast/ZapFastAddon.qml" "$PREFIX/island/zapfast/ZapFastAddon.qml"
 install_payload "$ROOT/payload/island/zapfast/ZapFastPill.qml" "$PREFIX/island/zapfast/ZapFastPill.qml"
 install_payload "$ROOT/payload/island/polkit/PolkitAddon.qml" "$PREFIX/island/polkit/PolkitAddon.qml"

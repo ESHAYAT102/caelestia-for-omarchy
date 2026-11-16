@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# sudo's askpass helper for island mode: shows the password prompt in the
+# island (see the Password Prompt addon) and prints what's typed. Used as
+# SUDO_ASKPASS by the `sudo` wrapper (payload/shell/sudo-island.sh). Without
+# the island answering within a moment it asks on the terminal instead.
+prompt="${1:-Password:}"
+dir="${XDG_RUNTIME_DIR:-/tmp}/omarchy-polkit"
+state="$dir/askpass-state.json" reply="$dir/askpass-reply.json" memo="$dir/askpass-last"
+
+ask_terminal() {
+  [[ -r /dev/tty ]] || exit 1
+  printf '%s ' "$prompt" >/dev/tty
+  IFS= read -rs pw </dev/tty || exit 1
+  printf '\n' >/dev/tty
+  printf '%s\n' "$pw"
+  exit 0
+}
+
+[[ -d $dir ]] || { umask 077; mkdir -p "$dir"; }
+umask 077
+parent=$PPID
+# What sudo is running, as the label.
+cmdline=$(tr '\0' ' ' < "/proc/$parent/cmdline" 2>/dev/null | sed -E 's/^(\S*\/)?sudo( +-[A-Za-z-]+)* +//; s/ +$//')
+label="sudo ${cmdline:-}"
+seq=$(( $(date +%s%N) / 1000000 % 2000000000 ))
+
+publish() {  # publish <active> <error>
+  printf '{"seq":%s,"active":%s,"label":%s,"fingerprint":false,"submitted":false,"error":%s,"responseRequired":true,"responseVisible":false}\n' \
+    "$seq" "$1" "$(jq -Rn --arg l "$label" '$l')" "$2" > "$state"
+}
+finish() { publish false false; : > "$reply"; }
+trap finish EXIT
+
+: > "$reply"
+# Asked again for the same sudo: the last password was wrong.
+failed=false
+[[ -r $memo && "$(cat "$memo")" == "$parent" ]] && failed=true
+printf '%s' "$parent" > "$memo"
+if $failed; then
+  publish true true
+  sleep 1.3
+fi
+publish true false
+
+# The island acknowledges within a moment, or the terminal is used.
+deadline=$(( $(date +%s) + 1 ))
+answered=false
+for _ in $(seq 1 20); do
+  if jq -e --argjson s "$seq" '.seq == $s and .action == "ack"' "$reply" >/dev/null 2>&1; then answered=true; break; fi
+  sleep 0.05
+done
+$answered || { trap - EXIT; publish false false; ask_terminal; }
+
+# Wait for the answer (10 minutes at most).
+for _ in $(seq 1 6000); do
+  action=$(jq -r --argjson s "$seq" 'select(.seq == $s) | .action // empty' "$reply" 2>/dev/null)
+  case "$action" in
+    submit)
+      jq -r '.password' "$reply"
+      exit 0 ;;
+    cancel)
+      rm -f "$memo"
+      exit 1 ;;
+  esac
+  sleep 0.1
+done
+exit 1

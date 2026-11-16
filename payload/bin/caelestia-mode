@@ -307,6 +307,15 @@ case "$mode" in
       [[ -d $HOME/.config/omarchy/plugins/esh.polkit ]] || omarchy-plugin-clone omarchy.polkit >/dev/null 2>&1 || true
       [[ -d $HOME/.config/omarchy/plugins/esh.polkit ]] && install -m 644 "$polkit_src" "$HOME/.config/omarchy/plugins/esh.polkit/PolkitAgent.qml"
     fi
+    # `sudo` asks for its password in the island (the wrapper only acts in island mode).
+    sudo_hook="$HOME/.local/share/caelestia-shell/shell/sudo-island.sh"
+    if [[ -f $sudo_hook ]]; then
+      for rc in "$HOME/.zshrc" "$HOME/.bashrc"; do
+        [[ -f $rc ]] || continue
+        grep -qF 'caelestia-shell/shell/sudo-island.sh' "$rc" ||
+          printf '\n# caelestia-mode island: sudo asks for its password in the island\n[ -f "$HOME/.local/share/caelestia-shell/shell/sudo-island.sh" ] && . "$HOME/.local/share/caelestia-shell/shell/sudo-island.sh"\n' >> "$rc"
+      done
+    fi
     # The ZapFast call widget is an addon; turn it on (its other options stay).
     if [[ -f $HOME/.config/omarchy/island.json ]]; then
       jq '.addons.zapfast = true | .addons.polkit = true' "$HOME/.config/omarchy/island.json" > "$HOME/.config/omarchy/island.json.tmp" &&
