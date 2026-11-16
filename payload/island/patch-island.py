@@ -121,3 +121,71 @@ if os.path.isfile(island_qml):
     marker = "    function showHistory(): string {"
     if marker in s:
       write(island_qml, s.replace(marker, fn + marker, 1))
+
+# --- notification pictures that survive closing and shell restarts -------
+# A sender's picture (a browser's site icon, a chat avatar) is only on the live
+# notification: its image handle or temp file is gone once the notification is
+# closed (Omarchy's history keeps just the app icon) or the shell restarts,
+# which leaves the bell. Save each picture to a cache file as soon as the
+# notification arrives, and show that copy first.
+client_qml = os.path.join(plugin, "services/NotificationClient.qml")
+cache_expr = (
+  'home + "/.cache/island-notification-icons/"'
+  ' + String((row.app || "") + "-" + (row.timestamp || "")).replace(/[^A-Za-z0-9._-]/g, "_") + ".png"')
+if os.path.isfile(client_qml):
+  s = read(client_qml)
+  if "iconCache" not in s:
+    s = s.replace("  onHistoryVisibleChanged:", (
+      "  // Where a notification's picture is kept once it has been shown (the\n"
+      "  // banner saves it, NotificationHistory reads it back).\n"
+      "  function iconCachePath(row) {\n"
+      "    return client.home + \"/.cache/island-notification-icons/\"\n"
+      "      + String((row.app || \"\") + \"-\" + (row.timestamp || \"\")).replace(/[^A-Za-z0-9._-]/g, \"_\") + \".png\"\n"
+      "  }\n"
+      "  Process { running: true; command: [\"mkdir\", \"-p\", client.home + \"/.cache/island-notification-icons\"] }\n"
+      "\n"
+      "  onHistoryVisibleChanged:"), 1)
+    write(client_qml, s)
+
+history_qml = os.path.join(plugin, "views/control-center/NotificationHistory.qml")
+if os.path.isfile(history_qml):
+  s = read(history_qml)
+  if "iconCachePath" not in s:
+    old_props = (
+      "          property bool imageFailed: false\n"
+      "          readonly property string source: history.center.host.notifications.iconSource(note.modelData, imageFailed)\n")
+    new_props = (
+      "          // 0: the saved copy of the picture, 1: the picture as sent,\n"
+      "          // 2: the app icon, 3: none.\n"
+      "          property int stage: 0\n"
+      "          readonly property string source: stage === 0 ? \"file://\" + history.center.host.notifications.iconCachePath(note.modelData)\n"
+      "            : stage === 1 ? history.center.host.notifications.iconSource(note.modelData, false)\n"
+      "            : stage === 2 ? history.center.host.notifications.iconSource(note.modelData, true) : \"\"\n")
+    if old_props not in s:
+      sys.exit("NotificationHistory.qml: avatar source not found")
+    s = s.replace(old_props, new_props, 1)
+    write(history_qml, s)
+  s = read(history_qml)
+  if "avatar.stage < 3" not in s:
+    old_status = "            onStatusChanged: if (status === Image.Error) avatar.imageFailed = true\n"
+    if old_status not in s:
+      sys.exit("NotificationHistory.qml: avatar image handler not found")
+    s = s.replace(old_status,
+      "            onStatusChanged: if (status === Image.Error || (status === Image.Null && avatar.stage < 3)) avatar.stage = avatar.stage + 1\n", 1)
+    s = s.replace("            sourceSize.width: 60\n            sourceSize.height: 60\n",
+      "            sourceSize.width: 128\n            sourceSize.height: 128\n", 1)
+    write(history_qml, s)
+
+pill_qml = os.path.join(plugin, "components/NotificationPill.qml")
+if os.path.isfile(pill_qml):
+  s = read(pill_qml)
+  old = "      onStatusChanged: if (status === Image.Error) pill.imageFailed = true\n"
+  if "iconCachePath" not in s and old in s:
+    s = s.replace(old,
+      "      onStatusChanged: {\n"
+      "        if (status === Image.Error) pill.imageFailed = true\n"
+      "        else if (status === Image.Ready && pill.row.image)\n"
+      "          Qt.callLater(function() { appTileImage.grabToImage(function(r) { r.saveToFile(pill.host.notifications.iconCachePath(pill.row)) }, Qt.size(128, 128)) })\n"
+      "      }\n", 1)
+    s = s.replace("      sourceSize.width: 100\n      sourceSize.height: 100\n", "      sourceSize.width: 128\n      sourceSize.height: 128\n", 1)
+    write(pill_qml, s)
