@@ -1,0 +1,6 @@
+# The airplane-mode key sends two keys: KEY_RFKILL from "Wireless hotkeys"
+# (grabbed by caelestia-rfkill-key) and KEY_WLAN (scancode f8) from the
+# keyboard, which the kernel turns into a Wi-Fi toggle by itself. Drop the
+# second one. Installed by caelestia-mode island's setup.
+evdev:atkbd:dmi:*:svnHP:pnHPEliteBook845G7NotebookPC:*
+ KEYBOARD_KEY_f8=reserved

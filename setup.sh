@@ -191,8 +191,11 @@ install_payload "$ROOT/payload/polkit/PolkitAgent.qml" "$PREFIX/polkit/PolkitAge
 install_payload "$ROOT/payload/shell/sudo-island.sh" "$PREFIX/shell/sudo-island.sh"
 install_payload "$ROOT/payload/bin/caelestia-askpass" "$HOME/.local/bin/caelestia-askpass" 755
 install_payload "$ROOT/payload/bin/caelestia-rfkill-key" "$HOME/.local/bin/caelestia-rfkill-key" 755
-if [[ ! -f /etc/udev/rules.d/70-caelestia-rfkill-key.rules ]]; then
-  echo "Airplane-mode key (island mode): run  sudo install -Dm644 $ROOT/payload/udev/70-caelestia-rfkill-key.rules /etc/udev/rules.d/ && sudo udevadm trigger --subsystem-match=input"
+if [[ ! -f /etc/udev/rules.d/70-caelestia-rfkill-key.rules || ! -f /etc/udev/hwdb.d/70-caelestia-rfkill-key.hwdb ]]; then
+  echo "Airplane-mode key (island mode, HP EliteBook 845 G7), run:"
+  echo "  sudo install -Dm644 $ROOT/payload/udev/70-caelestia-rfkill-key.rules /etc/udev/rules.d/70-caelestia-rfkill-key.rules"
+  echo "  sudo install -Dm644 $ROOT/payload/udev/70-caelestia-rfkill-key.hwdb /etc/udev/hwdb.d/70-caelestia-rfkill-key.hwdb"
+  echo "  sudo systemd-hwdb update && sudo udevadm trigger --subsystem-match=input --action=change"
 fi
 install_payload "$ROOT/payload/island/zapfast/ZapFastAddon.qml" "$PREFIX/island/zapfast/ZapFastAddon.qml"
 install_payload "$ROOT/payload/island/zapfast/ZapFastPill.qml" "$PREFIX/island/zapfast/ZapFastPill.qml"
