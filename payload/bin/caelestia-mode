@@ -67,6 +67,19 @@ copy_without_island_overlay() {
   sed '/^-- Island-only overrides\./,$d' "$1" > "$2"
 }
 
+# Island's own QML has no IPC to clear its notification feed and hard-codes the
+# Noto emoji font. Patch both (idempotent; re-run on every island switch since
+# a plugin update restores the originals).
+patch_island_plugin() {
+  local qml="$island_plugin/Island.qml" picker="$island_plugin/views/emoji/EmojiPicker.qml"
+  if [[ -f $qml ]] && ! grep -q 'function clearNotifications' "$qml"; then
+    sed -i '/^    function showHistory(): string {/i\    function clearNotifications(): string {\n      notifications.clearAll()\n      return "cleared"\n    }' "$qml"
+  fi
+  if [[ -f $picker ]]; then
+    sed -i 's/font.family: "Noto Color Emoji"/font.family: "Apple MFFM Color Emoji"/' "$picker"
+  fi
+}
+
 # Park Island's keybinds (keeping live edits made in its Settings) so the
 # non-island modes get their own keys back.
 park_island_bindings() {
@@ -171,6 +184,7 @@ case "$mode" in
       cp -a "$island_saved" "$island_live"
     fi
 
+    patch_island_plugin
     systemctl --user disable --now "$unit" >/dev/null 2>&1 || true
     write_json '
         .bar.id = "guilhermerisu.island"
