@@ -239,7 +239,7 @@ case "$mode" in
         .bar.id = "guilhermerisu.island"
       | .idle.screensaver = 150
       | .idle.lock = 300
-      | .disabledPlugins = ((((.disabledPlugins // []) + ["omarchy.osd", "omarchy.notifications", "esh.notification-center"]) - ["esh.osd"]) | unique)
+      | .disabledPlugins = ((((.disabledPlugins // []) + ["omarchy.osd", "esh.osd", "omarchy.notifications", "esh.notification-center"])) | unique)
       | .plugins = (((.plugins // []) | map(select(.id != "guilhermerisu.notifications"))) + [{"id": "guilhermerisu.notifications"}])
     '
 
