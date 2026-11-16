@@ -170,6 +170,20 @@ lock_dir="$HOME/.config/omarchy/lock-designs"
 lock_settings="$lock_dir/settings.json"
 lock_design_src="$HOME/.local/share/caelestia-shell/lock/MacOS.qml"
 lock_design_prev="$state_dir/lock-design.prev"
+lock_service="$HOME/.config/omarchy/plugins/io.github.smoothpixels.lock-designs/Service.qml"
+lock_noblank='    return // caelestia-mode: the lock screen never blanks the display'
+# Lock Designs blanks the display 5 seconds into every lock; island mode keeps
+# it on (idle only locks). Re-applied on each switch since plugin updates restore it.
+patch_lock_blank() {  # patch_lock_blank on|off
+  [[ -f $lock_service ]] || return 0
+  if [[ $1 == on ]]; then
+    grep -qF "$lock_noblank" "$lock_service" ||
+      sed -i "/^  function runBlank() {/a\\$lock_noblank" "$lock_service"
+  else
+    grep -vF "$lock_noblank" "$lock_service" > "$lock_service.tmp" && cat "$lock_service.tmp" > "$lock_service"
+    rm -f "$lock_service.tmp"
+  fi
+}
 set_lock_design() {  # set_lock_design <id|"">; empty removes the selection
   [[ -d $lock_dir ]] || return 0
   local tmp; tmp="$(mktemp)"
@@ -182,6 +196,7 @@ set_lock_design() {  # set_lock_design <id|"">; empty removes the selection
 enter_island_lock() {
   [[ -d $lock_dir && -f $lock_design_src ]] || return 0
   install -m 644 "$lock_design_src" "$lock_dir/MacOS.qml"
+  patch_lock_blank on
   if [[ ! -e $lock_design_prev ]]; then
     jq -r '.design // ""' "$lock_settings" 2>/dev/null > "$lock_design_prev" || : > "$lock_design_prev"
     # Never remember the macOS design itself as the one to restore.
@@ -190,6 +205,7 @@ enter_island_lock() {
   set_lock_design my-macos
 }
 leave_island_lock() {
+  patch_lock_blank off
   [[ -e $lock_design_prev ]] || return 0
   set_lock_design "$(cat "$lock_design_prev")"
   rm -f "$lock_design_prev"
