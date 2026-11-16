@@ -107,14 +107,16 @@ Item {
     Item {
       id: slider
       Layout.fillWidth: true
-      Layout.preferredHeight: 38
+      Layout.preferredHeight: 24
       readonly property real level: view.muted ? 0 : Math.max(0, Math.min(1, view.volume / view.maxVolume))
       property real shown: level
       Behavior on shown { enabled: !drag.pressed; MotionAnimation { theme: view.theme; pace: "quick" } }
 
       Rectangle {
         id: track
-        anchors.fill: parent
+        anchors.verticalCenter: parent.verticalCenter
+        width: parent.width
+        height: 10
         radius: height / 2
         color: view.theme.fill(drag.containsMouse ? "stronger" : "strong")
         border.width: 1
@@ -122,7 +124,8 @@ Item {
         Behavior on color { MotionColorAnimation { theme: view.theme } }
       }
       Rectangle {
-        height: parent.height
+        anchors.verticalCenter: parent.verticalCenter
+        height: track.height
         radius: height / 2
         width: Math.max(height, parent.width * slider.shown)
         color: view.fillColor
@@ -132,7 +135,7 @@ Item {
       Rectangle {
         x: slider.width / view.maxVolume - width / 2
         anchors.verticalCenter: parent.verticalCenter
-        width: 2; height: parent.height - 14
+        width: 2; height: track.height + 6
         radius: 1
         color: view.volume > 1.0001 ? Qt.rgba(0, 0, 0, 0.35) : Qt.rgba(1, 1, 1, 0.35)
       }
