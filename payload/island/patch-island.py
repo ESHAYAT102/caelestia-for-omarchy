@@ -325,3 +325,11 @@ if os.path.isfile(wave_qml):
     s = s.replace("  implicitHeight: maxHeight\n", "").replace("  height: maxHeight\n", "")
     s = s.replace("import QtQuick\n", "import QtQuick\nimport QtQuick.Layouts\n", 1)
     write(wave_qml, s.replace(old, old + "  height: maxHeight\n  Layout.preferredHeight: maxHeight\n", 1))
+
+# The expanded player's wave, centred on the track name's line (it sat a little high).
+player_qml = os.path.join(plugin, "views/player/PlayerView.qml")
+if os.path.isfile(player_qml):
+  s = read(player_qml)
+  old = "        Layout.topMargin: 10\n        color: player.host.nowPlaying.tint"
+  if old in s:
+    write(player_qml, s.replace(old, old.replace("topMargin: 10", "topMargin: 13.5"), 1))
