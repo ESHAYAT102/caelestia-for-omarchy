@@ -300,6 +300,13 @@ case "$mode" in
     if [[ -f $bindings_island_overlay ]]; then
       { printf '\n'; cat "$bindings_island_overlay"; } >> "$bindings"
     fi
+    # The password dialog as a notch: a copy of Omarchy's polkit agent with
+    # the dialog redrawn at the top of the screen (made once, then kept).
+    polkit_src="$HOME/.local/share/caelestia-shell/polkit/PolkitAgent.qml"
+    if [[ -f $polkit_src ]]; then
+      [[ -d $HOME/.config/omarchy/plugins/esh.polkit ]] || omarchy-plugin-clone omarchy.polkit >/dev/null 2>&1 || true
+      [[ -d $HOME/.config/omarchy/plugins/esh.polkit ]] && install -m 644 "$polkit_src" "$HOME/.config/omarchy/plugins/esh.polkit/PolkitAgent.qml"
+    fi
     # The ZapFast call widget is an addon; turn it on (its other options stay).
     if [[ -f $HOME/.config/omarchy/island.json ]]; then
       jq '.addons.zapfast = true' "$HOME/.config/omarchy/island.json" > "$HOME/.config/omarchy/island.json.tmp" &&
