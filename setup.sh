@@ -195,6 +195,8 @@ install_payload "$ROOT/payload/island/polkit/PolkitAddon.qml" "$PREFIX/island/po
 install_payload "$ROOT/payload/island/polkit/PolkitView.qml" "$PREFIX/island/polkit/PolkitView.qml"
 install_payload "$ROOT/payload/island/audio/AudioAddon.qml" "$PREFIX/island/audio/AudioAddon.qml"
 install_payload "$ROOT/payload/island/audio/AudioView.qml" "$PREFIX/island/audio/AudioView.qml"
+install_payload "$ROOT/payload/island/voxtype/VoxtypeAddon.qml" "$PREFIX/island/voxtype/VoxtypeAddon.qml"
+install_payload "$ROOT/payload/island/voxtype/VoxtypePill.qml" "$PREFIX/island/voxtype/VoxtypePill.qml"
 if [[ $(cat "$STATE/mode" 2>/dev/null || true) == omarchy ]]; then
   cp -a "$STATE/bindings.omarchy.lua" "$HOME/.config/hypr/bindings.lua"
 elif [[ $(cat "$STATE/mode" 2>/dev/null || true) == island ]]; then

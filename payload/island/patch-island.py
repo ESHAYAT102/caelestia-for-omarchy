@@ -279,3 +279,36 @@ if os.path.isdir(audio_src) and os.path.isfile(addons_qml):
       write(addons_qml, s.replace(marker, entry + marker, 1))
     else:
       print("patch-island: Addons.qml marker not found; audio view not registered", file=sys.stderr)
+
+# --- voxtype dictation pill -----------------------------------------------------
+voxtype_src = os.path.join(src, "voxtype")
+if os.path.isdir(voxtype_src) and os.path.isfile(addons_qml):
+  dest = os.path.join(plugin, "addons/voxtype")
+  os.makedirs(dest, exist_ok=True)
+  for name in os.listdir(voxtype_src):
+    shutil.copyfile(os.path.join(voxtype_src, name), os.path.join(dest, name))
+  s = read(addons_qml)
+  if 'id: "voxtype"' not in s:
+    entry = (
+      '    { id: "voxtype", name: "Voxtype", icon: "\\U000f036c", color: "#ff453a", default: true, source: "voxtype/VoxtypeAddon.qml",\n'
+      '      description: "Dictation (Voxtype) recording and transcribing on the island" },\n')
+    marker = "    // Before the timer, so a call holds the island over a countdown.\n"
+    if marker in s:
+      write(addons_qml, s.replace(marker, entry + marker, 1))
+    else:
+      print("patch-island: Addons.qml marker not found; Voxtype not registered", file=sys.stderr)
+
+# --- addon pills that must be seen --------------------------------------------------
+# "Hide automatically" (fullscreen / tiled windows) keeps the resting island away,
+# and an addon's pill is drawn on the resting island, so a ringing call or a
+# dictation in progress would never show. An addon that sets `revealIsland`
+# while it matters brings the island back (ZapFast ringing, Voxtype).
+if os.path.isfile(island_qml):
+  s = read(island_qml)
+  old = '          && (root.view === "rest" || hasScreensaver)\n'
+  new = old + '          && !(root.addons.ongoing && root.addons.ongoing.revealIsland === true)\n'
+  if "revealIsland" not in s:
+    if old in s:
+      write(island_qml, s.replace(old, new, 1))
+    else:
+      print("patch-island: auto-hide condition not found; addon pills may stay hidden", file=sys.stderr)

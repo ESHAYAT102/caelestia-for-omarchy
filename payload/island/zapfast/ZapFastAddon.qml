@@ -17,6 +17,7 @@ Addon {
   pill: Component { ZapFastPill { zap: zapAddon } }
   ongoing: phase !== "idle"
   pillAsks: phase === "ringing"
+  readonly property bool revealIsland: phase === "ringing"
   pillWidth: 380
   pillHeight: phase === "ringing" ? 76 : restHeight
   function pillClicked() { zapAddon.open() }
