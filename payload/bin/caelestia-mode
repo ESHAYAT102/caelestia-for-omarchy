@@ -125,6 +125,20 @@ PY
       jq '.controlCenterOrder |= (split(",") | map(if . == "sound" then ["usage","sound"][] else . end) | join(","))' "$isl" > "$tmp" && mv "$tmp" "$isl"
     fi
   fi
+  # Emoji insert sends Shift+Insert, which pastes the PRIMARY selection in some
+  # terminals (foot): set it too so the emoji, not the last selection, lands.
+  if [[ -f $picker ]] && ! grep -q 'wl-copy --primary' "$picker"; then
+    python3 - "$picker" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+needle = "'printf \"%s\" \"$1\" | wl-copy --type text/plain --sensitive --foreground & copy=$!; ' +"
+add = "'printf \"%s\" \"$1\" | wl-copy --primary --type text/plain --sensitive; ' +\n      "
+if needle in s:
+  s = s.replace(needle, add + needle, 1)
+  open(p, 'w').write(s)
+PY
+  fi
   # Clipboard list: Ctrl+D removes the selected entry, Ctrl+Shift+D clears all.
   local clip="$island_plugin/views/clipboard/ClipboardList.qml"
   if [[ -f $clip ]] && ! grep -q 'function clearAll' "$clip"; then
