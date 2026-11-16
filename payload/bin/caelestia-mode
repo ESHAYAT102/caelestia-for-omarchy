@@ -300,6 +300,12 @@ case "$mode" in
     if [[ -f $bindings_island_overlay ]]; then
       { printf '\n'; cat "$bindings_island_overlay"; } >> "$bindings"
     fi
+    # The ZapFast call widget is an addon; turn it on (its other options stay).
+    if [[ -f $HOME/.config/omarchy/island.json ]]; then
+      jq '.addons.zapfast = true' "$HOME/.config/omarchy/island.json" > "$HOME/.config/omarchy/island.json.tmp" &&
+        cat "$HOME/.config/omarchy/island.json.tmp" > "$HOME/.config/omarchy/island.json"
+      rm -f "$HOME/.config/omarchy/island.json.tmp"
+    fi
     # Island's setup wrote its keybinds on first run; reuse them on later switches.
     if [[ -f $island_saved && ! -f $island_live ]]; then
       cp -a "$island_saved" "$island_live"

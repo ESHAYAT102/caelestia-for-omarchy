@@ -218,3 +218,26 @@ if os.path.isfile(island_qml):
   new = re.sub(r"(readonly property real uiScale: )[0-9.]+", r"\g<1>0.7", s, count=1)
   if new != s:
     write(island_qml, new)
+
+# --- ZapFast call widget ------------------------------------------------------
+# An addon (addons/zapfast) that puts a ringing ZapFast call on the island.
+zap_src = os.path.join(src, "zapfast")
+addons_qml = os.path.join(plugin, "addons/Addons.qml")
+if os.path.isdir(zap_src) and os.path.isfile(addons_qml):
+  dest = os.path.join(plugin, "addons/zapfast")
+  os.makedirs(dest, exist_ok=True)
+  for name in os.listdir(zap_src):
+    shutil.copyfile(os.path.join(zap_src, name), os.path.join(dest, name))
+  s = read(addons_qml)
+  if 'id: "zapfast"' not in s:
+    entry = (
+      '    { id: "zapfast", name: "ZapFast Calls", icon: "\U000f03f2", color: "#25d366", default: true, source: "zapfast/ZapFastAddon.qml",\n'
+      '      description: "A ringing ZapFast (WhatsApp) call on the island",\n'
+      '      options: [\n'
+      '        { key: "log", label: "ZapFast log", detail: "Where calls are read from; empty for ZapFast\'s own", type: "text", default: "", placeholder: "~/.local/state/zapfast/zapfast.log" }\n'
+      '      ] },\n')
+    marker = "    // Before the timer, so a call holds the island over a countdown.\n"
+    if marker in s:
+      write(addons_qml, s.replace(marker, entry + marker, 1))
+    else:
+      print("patch-island: Addons.qml marker not found; ZapFast widget not registered", file=sys.stderr)

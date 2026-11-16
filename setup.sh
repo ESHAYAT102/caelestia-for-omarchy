@@ -186,6 +186,8 @@ install_payload "$ROOT/payload/island/ReminderView.qml" "$PREFIX/island/Reminder
 install_payload "$ROOT/payload/island/PluginPicker.qml" "$PREFIX/island/PluginPicker.qml"
 install_payload "$ROOT/payload/island/patch-island.py" "$PREFIX/island/patch-island.py" 755
 install_payload "$ROOT/payload/lock/MacOS.qml" "$PREFIX/lock/MacOS.qml"
+install_payload "$ROOT/payload/island/zapfast/ZapFastAddon.qml" "$PREFIX/island/zapfast/ZapFastAddon.qml"
+install_payload "$ROOT/payload/island/zapfast/ZapFastPill.qml" "$PREFIX/island/zapfast/ZapFastPill.qml"
 if [[ $(cat "$STATE/mode" 2>/dev/null || true) == omarchy ]]; then
   cp -a "$STATE/bindings.omarchy.lua" "$HOME/.config/hypr/bindings.lua"
 elif [[ $(cat "$STATE/mode" 2>/dev/null || true) == island ]]; then
