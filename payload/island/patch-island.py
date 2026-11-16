@@ -312,3 +312,13 @@ if os.path.isfile(island_qml):
       write(island_qml, s.replace(old, new, 1))
     else:
       print("patch-island: auto-hide condition not found; addon pills may stay hidden", file=sys.stderr)
+
+# --- steady sound wave -------------------------------------------------------------
+# SoundWave is a Row, so it was as tall as its tallest bar: laid out by its middle
+# or top, it drifted up and down with the bars. A fixed height keeps it still.
+wave_qml = os.path.join(plugin, "components/SoundWave.qml")
+if os.path.isfile(wave_qml):
+  s = read(wave_qml)
+  old = "  spacing: barWidth\n"
+  if "height: maxHeight" not in s and old in s:
+    write(wave_qml, s.replace(old, old + "  height: maxHeight\n", 1))
