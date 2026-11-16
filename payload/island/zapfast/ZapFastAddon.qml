@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell.Io
 import ".."
+import "../../components/IconSource.js" as IconSource
 
 // ZapFast (the native WhatsApp client) calls on the island: a ringing call
 // asks for attention with the caller, a pulsing phone and Open / Dismiss,
@@ -16,8 +17,8 @@ Addon {
   pill: Component { ZapFastPill { zap: zapAddon } }
   ongoing: phase !== "idle"
   pillAsks: phase === "ringing"
-  pillWidth: 360
-  pillHeight: phase === "ringing" ? 108 : restHeight
+  pillWidth: 380
+  pillHeight: phase === "ringing" ? 76 : restHeight
   function pillClicked() { zapAddon.open() }
 
   readonly property string logPath: addon.option("log") || (host.home + "/.local/state/zapfast/zapfast.log")
@@ -27,6 +28,7 @@ Addon {
   property string callId: ""
   property bool video: false
   property string caller: ""
+  property string callerImage: ""
   property double startedAt: 0
   property double now: Date.now()
   readonly property double elapsed: startedAt > 0 ? Math.max(0, now - startedAt) : 0
@@ -57,15 +59,17 @@ Addon {
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i]
       if (/zapfast|whatsapp/i.test(String(r.app || "") + " " + String(r.appIcon || "")) && Date.now() - Number(r.timestamp || 0) < 15000)
-        return String(r.summary || "")
+        return { name: String(r.summary || ""), image: r.image ? IconSource.source(r.image) : "" }
     }
-    return ""
+    return { name: "", image: "" }
   }
 
   function ring(id, isVideo) {
     callId = id
     video = isVideo
-    caller = guessCaller()
+    var who = guessCaller()
+    caller = who.name
+    callerImage = who.image
     startedAt = Date.now()
     now = startedAt
     phase = "ringing"

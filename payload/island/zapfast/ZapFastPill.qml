@@ -17,94 +17,91 @@ Item {
   visible: opacity > 0.01
   Behavior on opacity { MotionAnimation { theme: pill.theme; pace: "fade"; curve: "fade" } }
 
-  // Ringing: the tile and name, and the buttons under them.
-  ColumnLayout {
+  // Ringing: the caller's picture and name, then pick and hang.
+  RowLayout {
     anchors.fill: parent
-    anchors.margins: 16
+    anchors.leftMargin: 16
+    anchors.rightMargin: 16
     spacing: 12
     visible: pill.ringing
 
-    RowLayout {
-      Layout.fillWidth: true
-      spacing: 12
-      Item {
-        Layout.preferredWidth: 40
-        Layout.preferredHeight: 40
-        // Two rings spreading from the tile, as a phone ringing.
-        Repeater {
-          model: 2
-          delegate: Rectangle {
-            required property int index
-            anchors.centerIn: parent
-            width: 40; height: 40; radius: 20
-            color: "transparent"
-            border.width: 2
-            border.color: pill.green
-            opacity: 0
-            scale: 1
-            SequentialAnimation on opacity {
-              running: pill.ringing && pill.visible
-              loops: Animation.Infinite
-              PauseAnimation { duration: index * 700 }
-              NumberAnimation { from: 0.55; to: 0; duration: 1400; easing.type: Easing.OutCubic }
-              PauseAnimation { duration: (1 - index) * 700 }
-            }
-            SequentialAnimation on scale {
-              running: pill.ringing && pill.visible
-              loops: Animation.Infinite
-              PauseAnimation { duration: index * 700 }
-              NumberAnimation { from: 1; to: 1.7; duration: 1400; easing.type: Easing.OutCubic }
-              PauseAnimation { duration: (1 - index) * 700 }
-            }
+    // The picture (when ZapFast sent one), else the name's initial.
+    Item {
+      Layout.preferredWidth: 46
+      Layout.preferredHeight: 46
+      // Rings spreading from it, as a phone ringing.
+      Repeater {
+        model: 2
+        delegate: Rectangle {
+          required property int index
+          anchors.centerIn: parent
+          width: 46; height: 46; radius: 23
+          color: "transparent"
+          border.width: 2
+          border.color: pill.green
+          opacity: 0
+          SequentialAnimation on opacity {
+            running: pill.ringing && pill.visible
+            loops: Animation.Infinite
+            PauseAnimation { duration: index * 700 }
+            NumberAnimation { from: 0.5; to: 0; duration: 1400; easing.type: Easing.OutCubic }
+            PauseAnimation { duration: (1 - index) * 700 }
           }
-        }
-        Rectangle {
-          anchors.fill: parent
-          radius: width / 2
-          color: pill.green
-          Text {
-            anchors.centerIn: parent
-            text: pill.zap.video ? "󰍫" : "󰏲"
-            color: "#ffffff"
-            font.family: pill.theme.fontFamily
-            font.pixelSize: 22
-            transformOrigin: Item.Center
-            SequentialAnimation on rotation {
-              running: pill.ringing && pill.visible
-              loops: Animation.Infinite
-              NumberAnimation { to: -14; duration: 90 }
-              NumberAnimation { to: 14; duration: 180 }
-              NumberAnimation { to: -10; duration: 160 }
-              NumberAnimation { to: 10; duration: 140 }
-              NumberAnimation { to: 0; duration: 90 }
-              PauseAnimation { duration: 900 }
-            }
+          SequentialAnimation on scale {
+            running: pill.ringing && pill.visible
+            loops: Animation.Infinite
+            PauseAnimation { duration: index * 700 }
+            NumberAnimation { from: 1; to: 1.5; duration: 1400; easing.type: Easing.OutCubic }
+            PauseAnimation { duration: (1 - index) * 700 }
           }
         }
       }
-      Column {
-        Layout.fillWidth: true
-        spacing: 1
+      Rectangle {
+        id: pfp
+        anchors.fill: parent
+        radius: width / 2
+        color: pill.theme.well
+        clip: true
         Text {
-          width: parent.width
-          text: pill.zap.caller || "WhatsApp"
-          elide: Text.ElideRight
+          anchors.centerIn: parent
+          visible: photo.status !== Image.Ready
+          text: pill.zap.caller ? pill.zap.caller.charAt(0).toUpperCase() : "󰏲"
           color: pill.theme.text
-          font.family: pill.theme.textFontFamily
-          font.pixelSize: pill.theme.size.body + 1
+          font.family: pill.zap.caller ? pill.theme.textFontFamily : pill.theme.fontFamily
+          font.pixelSize: pill.zap.caller ? 22 : 20
           font.weight: Font.DemiBold
         }
-        Text {
-          width: parent.width
-          text: "Incoming " + (pill.zap.video ? "video" : "voice") + " call · ZapFast"
-          elide: Text.ElideRight
-          color: pill.theme.secondary
-          font.family: pill.theme.textFontFamily
-          font.pixelSize: pill.theme.size.callout
+        Image {
+          id: photo
+          anchors.fill: parent
+          source: pill.zap.callerImage
+          sourceSize.width: 128
+          sourceSize.height: 128
+          fillMode: Image.PreserveAspectCrop
+          asynchronous: true
+          visible: status === Image.Ready
+          layer.enabled: true
+          layer.smooth: true
         }
       }
+    }
+
+    Column {
+      Layout.fillWidth: true
+      spacing: 1
       Text {
-        text: pill.zap.timeText(pill.zap.elapsed)
+        width: parent.width
+        text: pill.zap.caller || "WhatsApp"
+        elide: Text.ElideRight
+        color: pill.theme.text
+        font.family: pill.theme.textFontFamily
+        font.pixelSize: pill.theme.size.body + 2
+        font.weight: Font.DemiBold
+      }
+      Text {
+        width: parent.width
+        text: (pill.zap.video ? "Video call" : "Voice call") + " · " + pill.zap.timeText(pill.zap.elapsed)
+        elide: Text.ElideRight
         color: pill.theme.secondary
         font.family: pill.theme.textFontFamily
         font.pixelSize: pill.theme.size.callout
@@ -112,36 +109,31 @@ Item {
       }
     }
 
-    RowLayout {
-      Layout.fillWidth: true
-      spacing: 8
-      Repeater {
-        model: [{ label: "Dismiss", primary: false }, { label: "Open ZapFast", primary: true }]
-        delegate: Rectangle {
-          id: button
-          required property var modelData
-          Layout.fillWidth: true
-          Layout.preferredHeight: 32
-          radius: height / 2
-          color: modelData.primary ? pill.green : buttonMouse.containsMouse ? pill.theme.wellHover : pill.theme.well
-          Behavior on color { MotionColorAnimation { theme: pill.theme } }
-          scale: buttonMouse.pressed ? 0.97 : 1
-          Behavior on scale { MotionAnimation { theme: pill.theme; pace: buttonMouse.pressed ? "press" : "standard" } }
-          Text {
-            anchors.centerIn: parent
-            text: button.modelData.label
-            color: button.modelData.primary ? "#ffffff" : pill.theme.text
-            font.family: pill.theme.textFontFamily
-            font.pixelSize: pill.theme.size.body
-            font.weight: Font.DemiBold
-          }
-          MouseArea {
-            id: buttonMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: button.modelData.primary ? pill.zap.open() : pill.zap.dismiss()
-          }
+    // pick (opens ZapFast to answer) and hang (dismisses).
+    Repeater {
+      model: [{ glyph: "󰏲", color: "#25d366", pick: true }, { glyph: "󰏽", color: "#ff453a", pick: false }]
+      delegate: Rectangle {
+        id: button
+        required property var modelData
+        Layout.preferredWidth: 46
+        Layout.preferredHeight: 46
+        radius: width / 2
+        color: modelData.color
+        scale: buttonMouse.pressed ? 0.92 : buttonMouse.containsMouse ? 1.06 : 1
+        Behavior on scale { MotionAnimation { theme: pill.theme; pace: buttonMouse.pressed ? "press" : "standard" } }
+        Text {
+          anchors.centerIn: parent
+          text: button.modelData.glyph
+          color: "#ffffff"
+          font.family: pill.theme.fontFamily
+          font.pixelSize: 22
+        }
+        MouseArea {
+          id: buttonMouse
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: button.modelData.pick ? pill.zap.open() : pill.zap.dismiss()
         }
       }
     }
