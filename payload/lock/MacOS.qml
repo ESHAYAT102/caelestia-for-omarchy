@@ -3,7 +3,7 @@
 //
 // Installed into ~/.config/omarchy/lock-designs by caelestia-mode and picked
 // automatically in island mode. Blurred wallpaper, the date and a large clock
-// on top, the avatar, user name and a translucent password pill below.
+// on top, a translucent password pill below.
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Layouts
@@ -153,32 +153,13 @@ DesignBase {
     }
   }
 
-  // ----- Avatar, name and password pill -----
+  // ----- Password pill -----
   Column {
     id: loginBlock
     anchors.horizontalCenter: parent.horizontalCenter
     anchors.bottom: parent.bottom
     anchors.bottomMargin: Math.round(parent.height * 0.14)
     spacing: 14
-
-    Avatar {
-      anchors.horizontalCenter: parent.horizontalCenter
-      lock: lock
-      width: 88
-      fillColor: Qt.rgba(1, 1, 1, 0.28)
-      textColor: lock.ink
-      shadowColor: Qt.rgba(0, 0, 0, 0.35)
-      shadowOffset: 4
-    }
-
-    Text {
-      anchors.horizontalCenter: parent.horizontalCenter
-      text: lock.userName
-      color: lock.ink
-      font.family: lock.face
-      font.pixelSize: 19
-      font.weight: Font.DemiBold
-    }
 
     // The pill.
     Item {
