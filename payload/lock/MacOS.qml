@@ -140,12 +140,13 @@ DesignBase {
         var h = lock.now.getHours()
         if (lock.twelveHour) h = h % 12 === 0 ? 12 : h % 12
         var m = lock.now.getMinutes()
-        return h + ":" + (m < 10 ? "0" + m : m)
+        var sec = lock.now.getSeconds()
+        return h + ":" + (m < 10 ? "0" + m : m) + ":" + (sec < 10 ? "0" + sec : sec)
       }
       color: lock.ink
       opacity: 0.92
       font.family: lock.face
-      font.pixelSize: Math.round(lock.height * 0.17)
+      font.pixelSize: Math.round(lock.height * 0.15)
       font.weight: Font.DemiBold
       font.features: { "tnum": 1 }
       style: Text.Raised
