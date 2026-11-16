@@ -10,7 +10,7 @@ import "../../components"
 CcSection {
   id: card
   anchors.fill: parent
-  title: "Usage"
+  title: ""
   detail: card.stale ? "cached" : ""
 
   property var info: ({})
@@ -96,6 +96,6 @@ CcSection {
     Meter { label: "Weekly"; tint: prow.tint; bucket: prow.provider && prow.provider.ok ? prow.provider.weekly : null }
   }
 
-  ProviderRow { name: "Claude"; provider: card.info.claude || null; tint: "#d97757" }
+  ProviderRow { Layout.topMargin: -24; name: "Claude"; provider: card.info.claude || null; tint: "#d97757" }
   ProviderRow { name: "Codex"; provider: card.info.codex || null; tint: card.center.accent }
 }
