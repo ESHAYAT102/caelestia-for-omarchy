@@ -96,6 +96,26 @@ s = re.sub(r'font\.pixelSize: emojis\.host\.theme\.px\(28\)\n',
 open(p, 'w').write(s)
 PY
   fi
+  # Claude/Codex usage card above the Sound slider in the control center.
+  local cc="$island_plugin/views/control-center" usage_src="$HOME/.local/share/caelestia-shell/island/UsageCard.qml"
+  if [[ -d $cc && -f $usage_src ]]; then
+    install -m644 "$usage_src" "$cc/UsageCard.qml"
+    grep -q '"usage"' "$cc/Controls.qml" ||
+      sed -i -e 's/"keyboard", "sound", "microphone", "microphoneMute"/"keyboard", "usage", "sound", "microphone", "microphoneMute"/' \
+             -e 's/sound: "Sound", microphone/usage: "Usage", sound: "Sound", microphone/' \
+             -e 's/key === "sound" || key === "microphone" || key === "display"$/key === "usage" || key === "sound" || key === "microphone" || key === "display"/' "$cc/Controls.qml"
+    grep -q 'usageCard' "$cc/ControlCenter.qml" ||
+      sed -i -e 's/^    if (key === "sound") return soundCard/    if (key === "usage") return usageCard\n&/' \
+             -e 's/^  Component { id: soundCard; SoundCard { center: cc } }/  Component { id: usageCard; UsageCard { center: cc } }\n&/' "$cc/ControlCenter.qml"
+    grep -q 'key === "usage" ? 28' "$cc/ControlLayout.qml" ||
+      sed -i 's/extra: vertical ? 0 : key === "sound"/extra: vertical ? 0 : key === "usage" ? 28 : key === "sound"/' "$cc/ControlLayout.qml"
+    # Put the card right above Sound in the saved order.
+    local isl="$HOME/.config/omarchy/island.json" tmp
+    if [[ -f $isl ]] && jq -e '.controlCenterOrder | test("(^|,)usage(,|$)") | not' "$isl" >/dev/null 2>&1; then
+      tmp="$(mktemp)"
+      jq '.controlCenterOrder |= (split(",") | map(if . == "sound" then ["usage","sound"][] else . end) | join(","))' "$isl" > "$tmp" && mv "$tmp" "$isl"
+    fi
+  fi
   # Clipboard list: Ctrl+D removes the selected entry, Ctrl+Shift+D clears all.
   local clip="$island_plugin/views/clipboard/ClipboardList.qml"
   if [[ -f $clip ]] && ! grep -q 'function clearAll' "$clip"; then

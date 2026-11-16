@@ -181,6 +181,7 @@ if [[ ! -f $STATE/bindings.caelestia.lua ]]; then
 fi
 install_payload "$ROOT/payload/config/hypr/bindings.caelestia-overlay.lua" "$PREFIX/bindings.caelestia-overlay.lua"
 install_payload "$ROOT/payload/config/hypr/bindings.island-overlay.lua" "$PREFIX/bindings.island-overlay.lua"
+install_payload "$ROOT/payload/island/UsageCard.qml" "$PREFIX/island/UsageCard.qml"
 if [[ $(cat "$STATE/mode" 2>/dev/null || true) == omarchy ]]; then
   cp -a "$STATE/bindings.omarchy.lua" "$HOME/.config/hypr/bindings.lua"
 elif [[ $(cat "$STATE/mode" 2>/dev/null || true) == island ]]; then
