@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import "../../components"
+import "../meetings"
 
 // ZapFast's call on the island (see ZapFastAddon): ringing, WhatsApp's green
 // phone pulsing beside who's calling and Dismiss / Open; in a call, the
@@ -111,7 +112,7 @@ Item {
 
     // pick (opens ZapFast to answer) and hang (dismisses).
     Repeater {
-      model: [{ glyph: "󰏲", color: "#25d366", pick: true }, { glyph: "󰏽", color: "#ff453a", pick: false }]
+      model: [{ color: "#25d366", pick: true }, { color: "#ff453a", pick: false }]
       delegate: Rectangle {
         id: button
         required property var modelData
@@ -121,12 +122,11 @@ Item {
         color: modelData.color
         scale: buttonMouse.pressed ? 0.92 : buttonMouse.containsMouse ? 1.06 : 1
         Behavior on scale { MotionAnimation { theme: pill.theme; pace: buttonMouse.pressed ? "press" : "standard" } }
-        Text {
+        CallIcon {
           anchors.centerIn: parent
-          text: button.modelData.glyph
+          name: button.modelData.pick ? "phone" : "phone.down"
+          size: 22
           color: "#ffffff"
-          font.family: pill.theme.fontFamily
-          font.pixelSize: 22
         }
         MouseArea {
           id: buttonMouse
