@@ -103,3 +103,21 @@ if os.path.isfile(menu):
       '    var pm = /^omarchy-menu-plugin\\s+(enable|disable|clone|remove)\\s*$/.exec(c)\n'
       '    if (pm) return "plugin-" + pm[1]\n', 1)
     write(menu, s)
+
+# --- IPC: toggle both "Hide automatically" options -------------------------
+island_qml = os.path.join(plugin, "Island.qml")
+if os.path.isfile(island_qml):
+  s = read(island_qml)
+  if "function toggleAutoHide" not in s:
+    fn = (
+      "    // Flips both \"Hide automatically\" settings together (fullscreen and tiled).\n"
+      "    function toggleAutoHide(): string {\n"
+      "      var on = !(root.settings.autoHideFullscreen && root.settings.autoHideTiling)\n"
+      "      root.settings.autoHideFullscreen = on\n"
+      "      root.settings.autoHideTiling = on\n"
+      "      return on ? \"hidden\" : \"shown\"\n"
+      "    }\n"
+    )
+    marker = "    function showHistory(): string {"
+    if marker in s:
+      write(island_qml, s.replace(marker, fn + marker, 1))

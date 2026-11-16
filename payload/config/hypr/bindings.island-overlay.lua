@@ -20,3 +20,8 @@ o.bind("SUPER + CTRL + R", "Set reminder",
 hl.unbind("SUPER + K")
 o.bind("SUPER + K", "Keybindings",
   "omarchy-shell guilhermerisu.island show keybinds")
+
+-- Mission Control key: show/hide the island (both "Hide automatically" options).
+hl.unbind("XF86Display")
+o.bind("XF86Display", "Show/hide Island",
+  "omarchy-shell guilhermerisu.island toggleAutoHide")
