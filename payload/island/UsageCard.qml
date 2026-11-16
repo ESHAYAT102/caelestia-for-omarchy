@@ -5,7 +5,7 @@ import "../../components"
 
 // Claude and Codex usage in the control center, above the Sound slider.
 // Installed into Island's views/control-center by caelestia-mode island and
-// fed by the caelestia-usage helper (the CLIs' own /usage and rate limits).
+// reading the usage records Omarchy's agent collectors keep.
 // Shows what is left, not what is used.
 CcSection {
   id: card
@@ -13,21 +13,48 @@ CcSection {
   title: ""
   detail: card.stale ? "cached" : ""
 
-  property var info: ({})
-  readonly property bool stale: !!(info.claude && info.claude.stale) || !!(info.codex && info.codex.stale)
+  // The records Omarchy's own collectors keep (the same ones Island's Agents
+  // pane shows), read straight from disk so the card fills in instantly; a
+  // background refresh keeps them current.
+  property var claudeRecord: null
+  property var codexRecord: null
+  readonly property string usageDir: card.center.host.home + "/.local/state/omarchy/agents/usage"
+  readonly property bool stale: !!(claudeRecord && claudeRecord.limitsStale) || !!(codexRecord && codexRecord.limitsStale)
 
-  Process {
-    id: fetcher
-    command: ["caelestia-usage"]
-    stdout: StdioCollector {
-      onStreamFinished: {
-        try { card.info = JSON.parse(text) } catch (e) {}
-      }
-    }
+  FileView {
+    path: card.usageDir + "/claude.json"
+    watchChanges: true
+    printErrors: false
+    onLoaded: { try { card.claudeRecord = JSON.parse(text()) } catch (e) {} }
+    onFileChanged: reload()
   }
-  function refresh() { if (!fetcher.running) fetcher.running = true }
+  FileView {
+    path: card.usageDir + "/codex.json"
+    watchChanges: true
+    printErrors: false
+    onLoaded: { try { card.codexRecord = JSON.parse(text()) } catch (e) {} }
+    onFileChanged: reload()
+  }
+
+  // { percent (used, 0-100) } for the first limit whose label matches.
+  function bucket(record, pattern) {
+    var limits = record && record.limits ? record.limits : []
+    for (var i = 0; i < limits.length; i++)
+      if (pattern.test(String(limits[i].label || ""))) return { percent: Number(limits[i].percent) * 100 }
+    return null
+  }
+
+  function localPath(file) { return decodeURIComponent(String(Qt.resolvedUrl(file)).replace("file://", "")) }
+  Process { id: updater }
+  function refresh() {
+    if (updater.running) return
+    // Codex's collector can give up on its limits; codex-limits.py fills them in.
+    updater.command = ["bash", "-c", 'omarchy-agent-usage-update claude codex; python3 "$1"', "bash",
+      card.localPath("../../addons/agents/codex-limits.py")]
+    updater.running = true
+  }
   Component.onCompleted: refresh()
-  Timer { interval: 60000; running: card.center.active; repeat: true; onTriggered: card.refresh() }
+  Timer { interval: 5 * 60 * 1000; running: card.center.active; repeat: true; onTriggered: card.refresh() }
   Connections {
     target: card.center
     function onActiveChanged() { if (card.center.active) card.refresh() }
@@ -92,10 +119,10 @@ CcSection {
       font.pixelSize: card.center.host.theme.size.body
       font.weight: Font.DemiBold
     }
-    Meter { label: "5 Hour"; tint: prow.tint; bucket: prow.provider && prow.provider.ok ? prow.provider.session : null }
-    Meter { label: "Weekly"; tint: prow.tint; bucket: prow.provider && prow.provider.ok ? prow.provider.weekly : null }
+    Meter { label: "5 Hour"; tint: prow.tint; bucket: card.bucket(prow.provider, /5|session/i) }
+    Meter { label: "Weekly"; tint: prow.tint; bucket: card.bucket(prow.provider, /^weekly/i) }
   }
 
-  ProviderRow { Layout.topMargin: -24; name: "Claude"; provider: card.info.claude || null; tint: "#d97757" }
-  ProviderRow { name: "Codex"; provider: card.info.codex || null; tint: card.center.accent }
+  ProviderRow { Layout.topMargin: -24; name: "Claude"; provider: card.claudeRecord; tint: "#d97757" }
+  ProviderRow { name: "Codex"; provider: card.codexRecord; tint: card.center.accent }
 }
