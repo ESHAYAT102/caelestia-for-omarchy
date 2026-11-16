@@ -139,6 +139,9 @@ if needle in s:
   open(p, 'w').write(s)
 PY
   fi
+  # Native reminder view, and overlay-launching menu entries open island views.
+  local island_patch="$HOME/.local/share/caelestia-shell/island/patch-island.py"
+  [[ -f $island_patch ]] && python3 "$island_patch" "$island_plugin" "$HOME/.local/share/caelestia-shell/island"
   # Clipboard list: Ctrl+D removes the selected entry, Ctrl+Shift+D clears all.
   local clip="$island_plugin/views/clipboard/ClipboardList.qml"
   if [[ -f $clip ]] && ! grep -q 'function clearAll' "$clip"; then

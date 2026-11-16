@@ -12,3 +12,11 @@ o.bind("SUPER + CTRL + comma", "Toggle Island focus",
 hl.unbind("SUPER + I")
 o.bind("SUPER + I", "Island settings",
   "omarchy-shell guilhermerisu.island show settings")
+
+-- Omarchy menus that open separate overlays use the island's own views.
+hl.unbind("SUPER + CTRL + R")
+o.bind("SUPER + CTRL + R", "Set reminder",
+  "omarchy-shell guilhermerisu.island show reminder")
+hl.unbind("SUPER + K")
+o.bind("SUPER + K", "Keybindings",
+  "omarchy-shell guilhermerisu.island show keybinds")
