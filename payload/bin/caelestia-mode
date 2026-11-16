@@ -78,6 +78,13 @@ patch_island_plugin() {
   if [[ -f $picker ]]; then
     sed -i 's/font.family: "Noto Color Emoji"/font.family: "Apple MFFM Color Emoji"/' "$picker"
   fi
+  # Clipboard list: Ctrl+D removes the selected entry, Ctrl+Shift+D clears all.
+  local clip="$island_plugin/views/clipboard/ClipboardList.qml"
+  if [[ -f $clip ]] && ! grep -q 'function clearAll' "$clip"; then
+    sed -i \
+      -e '/^    } else if (event.key === Qt.Key_Delete) {/i\    } else if ((event.modifiers \& Qt.ControlModifier) \&\& event.key === Qt.Key_D) {\n      if (event.modifiers \& Qt.ShiftModifier) clearAll(); else remove(selected)\n      event.accepted = true' \
+      -e '/^  \/\/ Writing the shared history file/i\  function clearAll() {\n    pendingRemoveKey = ""\n    history = []\n    historyFile.setText("[]\\n")\n  }\n' "$clip"
+  fi
 }
 
 # Park Island's keybinds (keeping live edits made in its Settings) so the
