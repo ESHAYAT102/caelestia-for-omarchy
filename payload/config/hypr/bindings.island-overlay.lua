@@ -8,3 +8,7 @@ end
 hl.unbind("SUPER + CTRL + comma")
 o.bind("SUPER + CTRL + comma", "Toggle Island focus",
   "omarchy-shell guilhermerisu.island toggleFocus")
+
+hl.unbind("SUPER + I")
+o.bind("SUPER + I", "Island settings",
+  "omarchy-shell guilhermerisu.island show settings")
