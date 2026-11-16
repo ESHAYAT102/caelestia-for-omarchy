@@ -1,0 +1,283 @@
+// name: macOS
+// description: A macOS style lock screen: big clock, user avatar and a pill password field
+//
+// Installed into ~/.config/omarchy/lock-designs by caelestia-mode and picked
+// automatically in island mode. Blurred wallpaper, the date and a large clock
+// on top, the avatar, user name and a translucent password pill below.
+import QtQuick
+import QtQuick.Effects
+import QtQuick.Layouts
+import Quickshell.Services.UPower
+import qs.Commons
+
+DesignBase {
+  id: lock
+  inputItem: field
+  shakeOnFail: true
+  flashOnFail: false
+  showPasswordToggle: false
+
+  readonly property color ink: "#ffffff"
+  // Closest thing to San Francisco that is installed.
+  readonly property string face: {
+    var want = ["SF Pro Display", "SF Pro Text", "Inter", "Helvetica Neue", "Noto Sans", "Roboto", "Cantarell"]
+    var have = Qt.fontFamilies()
+    for (var i = 0; i < want.length; i++) if (have.indexOf(want[i]) !== -1) return want[i]
+    return lock.displayFont
+  }
+
+  // ----- Wallpaper -----
+  Rectangle { anchors.fill: parent; color: "#101014" }
+
+  Image {
+    id: wallpaper
+    anchors.fill: parent
+    source: lock.loadBackground ? lock.fileUrl(lock.backgroundPath) : ""
+    fillMode: Image.PreserveAspectCrop
+    asynchronous: true
+    cache: false
+    sourceSize.width: width
+    sourceSize.height: height
+  }
+
+  MultiEffect {
+    anchors.fill: wallpaper
+    source: wallpaper
+    autoPaddingEnabled: false
+    blurEnabled: lock.loadBackground && wallpaper.status === Image.Ready
+    blur: 1.0
+    blurMax: 64
+    blurMultiplier: 0.9
+    saturation: 0.15
+    brightness: -0.08
+  }
+
+  // Soft scrim so white text stays readable on bright wallpapers.
+  Rectangle {
+    anchors.fill: parent
+    gradient: Gradient {
+      GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.28) }
+      GradientStop { position: 0.5; color: Qt.rgba(0, 0, 0, 0.10) }
+      GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.35) }
+    }
+  }
+
+  MouseArea {
+    anchors.fill: parent
+    hoverEnabled: true
+    onClicked: { lock.wakeRequested(); lock.forcePasswordFocus() }
+    onPositionChanged: lock.wakeRequested()
+  }
+
+  // ----- Status: battery, top right -----
+  readonly property var battery: UPower.displayDevice
+  readonly property bool hasBattery: battery && battery.isLaptopBattery
+  readonly property int batteryPercent: hasBattery ? Math.round(battery.percentage * (battery.percentage <= 1 ? 100 : 1)) : 0
+  readonly property bool charging: hasBattery && (battery.state === UPowerDeviceState.Charging || !UPower.onBattery)
+
+  Row {
+    visible: lock.hasBattery
+    anchors.top: parent.top
+    anchors.right: parent.right
+    anchors.topMargin: 18
+    anchors.rightMargin: 26
+    spacing: 8
+    Text {
+      anchors.verticalCenter: parent.verticalCenter
+      text: lock.batteryPercent + "%"
+      color: lock.ink
+      opacity: 0.9
+      font.family: lock.face
+      font.pixelSize: 15
+      font.weight: Font.Medium
+    }
+    Item {
+      width: 28; height: 14
+      anchors.verticalCenter: parent.verticalCenter
+      Rectangle {
+        width: 25; height: 13
+        radius: 4
+        color: "transparent"
+        border.width: 1
+        border.color: Qt.rgba(1, 1, 1, 0.55)
+        Rectangle {
+          x: 2; y: 2
+          height: parent.height - 4
+          width: Math.max(2, (parent.width - 4) * lock.batteryPercent / 100)
+          radius: 2
+          color: lock.charging ? "#34c759" : (lock.batteryPercent <= 20 ? "#ff453a" : lock.ink)
+        }
+      }
+      Rectangle {
+        x: 26; y: 4
+        width: 2; height: 5
+        radius: 1
+        color: Qt.rgba(1, 1, 1, 0.55)
+      }
+    }
+  }
+
+  // ----- Date and clock -----
+  Column {
+    id: clockBlock
+    anchors.top: parent.top
+    anchors.topMargin: Math.round(parent.height * 0.1)
+    anchors.horizontalCenter: parent.horizontalCenter
+    spacing: -4
+
+    Text {
+      anchors.horizontalCenter: parent.horizontalCenter
+      text: Qt.formatDate(lock.now, "dddd, MMMM d")
+      color: lock.ink
+      opacity: 0.88
+      font.family: lock.face
+      font.pixelSize: Math.round(lock.height * 0.03)
+      font.weight: Font.DemiBold
+    }
+    Text {
+      anchors.horizontalCenter: parent.horizontalCenter
+      text: {
+        var h = lock.now.getHours()
+        if (lock.twelveHour) h = h % 12 === 0 ? 12 : h % 12
+        var m = lock.now.getMinutes()
+        return h + ":" + (m < 10 ? "0" + m : m)
+      }
+      color: lock.ink
+      opacity: 0.92
+      font.family: lock.face
+      font.pixelSize: Math.round(lock.height * 0.17)
+      font.weight: Font.DemiBold
+      font.features: { "tnum": 1 }
+      style: Text.Raised
+      styleColor: Qt.rgba(0, 0, 0, 0.12)
+    }
+  }
+
+  // ----- Avatar, name and password pill -----
+  Column {
+    id: loginBlock
+    anchors.horizontalCenter: parent.horizontalCenter
+    anchors.bottom: parent.bottom
+    anchors.bottomMargin: Math.round(parent.height * 0.14)
+    spacing: 14
+
+    Avatar {
+      anchors.horizontalCenter: parent.horizontalCenter
+      lock: lock
+      width: 88
+      fillColor: Qt.rgba(1, 1, 1, 0.28)
+      textColor: lock.ink
+      shadowColor: Qt.rgba(0, 0, 0, 0.35)
+      shadowOffset: 4
+    }
+
+    Text {
+      anchors.horizontalCenter: parent.horizontalCenter
+      text: lock.userName
+      color: lock.ink
+      font.family: lock.face
+      font.pixelSize: 19
+      font.weight: Font.DemiBold
+    }
+
+    // The pill.
+    Item {
+      id: pill
+      anchors.horizontalCenter: parent.horizontalCenter
+      width: 236
+      height: 36
+
+      transform: Translate { id: nudgePill }
+      SequentialAnimation {
+        id: shakePill
+        NumberAnimation { target: nudgePill; property: "x"; from: 0; to: -10; duration: 45 }
+        NumberAnimation { target: nudgePill; property: "x"; from: -10; to: 9; duration: 65 }
+        NumberAnimation { target: nudgePill; property: "x"; from: 9; to: -5; duration: 55 }
+        NumberAnimation { target: nudgePill; property: "x"; from: -5; to: 2; duration: 45 }
+        NumberAnimation { target: nudgePill; property: "x"; from: 2; to: 0; duration: 40 }
+      }
+      Connections {
+        target: lock
+        function onFailureMessageChanged() { if (lock.failureMessage.length > 0) shakePill.restart() }
+      }
+
+      Rectangle {
+        anchors.fill: parent
+        radius: height / 2
+        color: Qt.rgba(1, 1, 1, 0.22)
+        border.width: 1
+        border.color: lock.errorState ? Qt.rgba(1, 0.35, 0.3, 0.8) : Qt.rgba(1, 1, 1, 0.28)
+      }
+
+      LockInput {
+        id: field
+        lock: lock
+        anchors.fill: parent
+        anchors.leftMargin: 18
+        anchors.rightMargin: 44
+        verticalAlignment: TextInput.AlignVCenter
+        horizontalAlignment: TextInput.AlignLeft
+        color: lock.ink
+        selectionColor: Qt.rgba(1, 1, 1, 0.35)
+        selectedTextColor: lock.ink
+        font.family: lock.face
+        font.pixelSize: text.length > 0 ? 13 : 15
+        font.letterSpacing: text.length > 0 ? 3 : 0
+        cursorDelegate: Rectangle { width: 1.5; color: lock.ink; visible: field.cursorVisible }
+      }
+
+      Text {
+        anchors.fill: field
+        visible: field.text.length === 0
+        text: lock.authenticatingPassword ? "Checking…" : "Enter Password"
+        color: lock.ink
+        opacity: 0.62
+        font.family: lock.face
+        font.pixelSize: 15
+        verticalAlignment: Text.AlignVCenter
+        elide: Text.ElideRight
+      }
+
+      // Submit arrow, like macOS.
+      Rectangle {
+        id: go
+        anchors.right: parent.right
+        anchors.rightMargin: 6
+        anchors.verticalCenter: parent.verticalCenter
+        width: 24; height: 24
+        radius: 12
+        color: Qt.rgba(1, 1, 1, 0.9)
+        opacity: field.text.length > 0 && !lock.authenticatingPassword ? 1 : 0
+        scale: opacity > 0 ? 1 : 0.7
+        Behavior on opacity { NumberAnimation { duration: 140 } }
+        Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutBack } }
+        Text {
+          anchors.centerIn: parent
+          text: "→"
+          color: "#222222"
+          font.pixelSize: 15
+          font.weight: Font.Bold
+        }
+        MouseArea {
+          anchors.fill: parent
+          cursorShape: Qt.PointingHandCursor
+          onClicked: field.accepted()
+        }
+      }
+    }
+
+    // Status line: failure, or a hint about touch unlock.
+    Text {
+      anchors.horizontalCenter: parent.horizontalCenter
+      height: 18
+      text: lock.errorState ? lock.failureMessage
+          : (lock.fingerprintConfigured ? "Touch ID or Enter Password" : "")
+      color: lock.errorState ? "#ff8a80" : lock.ink
+      opacity: lock.errorState ? 1 : 0.7
+      font.family: lock.face
+      font.pixelSize: 13
+      font.weight: Font.Medium
+      horizontalAlignment: Text.AlignHCenter
+    }
+  }
+}

@@ -59,6 +59,8 @@ caelestia-mode status   # caelestia | island | omarchy
 
 `caelestia-island` (or `caelestia-mode island`) switches to the [Island](https://plugins.omarchy.org/plugin.html?id=guilhermerisu.island) dynamic-island bar: it stops Caelestia, uses the Omarchy keybindings, sets `bar.id` to `guilhermerisu.island`, enables Island's notifications plugin, and restores Island's own keybinds (`island-bindings.lua`). The other modes park those keybinds and drop the notifications plugin, so they don't leak into each other. The Island plugin itself must already be installed.
 
+Island mode also switches the lock screen to a macOS-style design (`payload/lock/MacOS.qml`, installed into the Lock Designs plugin: blurred wallpaper, large clock, avatar, name and a pill password field). It makes Lock Designs the only lock plugin and puts the previously selected design back when you leave island mode.
+
 ## Important keybindings
 
 | Key | Action |
