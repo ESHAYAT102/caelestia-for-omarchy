@@ -183,6 +183,7 @@ install_payload "$ROOT/payload/config/hypr/bindings.caelestia-overlay.lua" "$PRE
 install_payload "$ROOT/payload/config/hypr/bindings.island-overlay.lua" "$PREFIX/bindings.island-overlay.lua"
 install_payload "$ROOT/payload/island/UsageCard.qml" "$PREFIX/island/UsageCard.qml"
 install_payload "$ROOT/payload/island/ReminderView.qml" "$PREFIX/island/ReminderView.qml"
+install_payload "$ROOT/payload/island/PluginPicker.qml" "$PREFIX/island/PluginPicker.qml"
 install_payload "$ROOT/payload/island/patch-island.py" "$PREFIX/island/patch-island.py" 755
 if [[ $(cat "$STATE/mode" 2>/dev/null || true) == omarchy ]]; then
   cp -a "$STATE/bindings.omarchy.lua" "$HOME/.config/hypr/bindings.lua"

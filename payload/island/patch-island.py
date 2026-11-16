@@ -46,6 +46,25 @@ if os.path.isfile(view_src) and os.path.isfile(views_qml):
       s = s.replace(marker, block + marker, 1)
       write(views_qml, s)
 
+# --- native plugin picker (enable / disable / clone / remove) -------------
+picker_src = os.path.join(src, "PluginPicker.qml")
+if os.path.isfile(picker_src) and os.path.isfile(views_qml):
+  os.makedirs(os.path.join(plugin, "views/plugins"), exist_ok=True)
+  shutil.copyfile(picker_src, os.path.join(plugin, "views/plugins/PluginPicker.qml"))
+  s = read(views_qml)
+  if "pluginEnableSurface" not in s:
+    s = s.replace('import "reminder"\n', 'import "reminder"\nimport "plugins"\n', 1)
+    names = ["pluginEnableSurface", "pluginDisableSurface", "pluginCloneSurface", "pluginRemoveSurface"]
+    s = s.replace("reminderSurface, keybindsSurface", "reminderSurface, " + ", ".join(names) + ", keybindsSurface", 1)
+    marker = "  Surface {\n    id: keybindsSurface"
+    blocks = ""
+    for mode in ["enable", "disable", "clone", "remove"]:
+      sid = "plugin" + mode.capitalize() + "Surface"
+      blocks += ("  Surface {\n    id: %s\n    host: views.host\n    viewName: \"plugin-%s\"\n    fixedWidth: 600\n"
+                 "    PluginPicker { host: views.host; mode: \"%s\"; active: %s.active; anchors.fill: parent }\n  }\n\n") % (sid, mode, mode, sid)
+    if marker in s:
+      write(views_qml, s.replace(marker, blocks + marker, 1))
+
 # --- control center: Set Reminder opens the island view -------------------
 controls = os.path.join(plugin, "views/control-center/Controls.qml")
 if os.path.isfile(controls):
@@ -68,6 +87,8 @@ if os.path.isfile(menu):
     if (c.indexOf("summon omarchy.image-picker") !== -1 && c.indexOf("themes") !== -1) return "themes"
     if (c.indexOf("summon omarchy.image-picker") !== -1 && c.indexOf("background") !== -1) return "wallpapers"
     if (/^omarchy-menu-keybindings\s*$/.test(c)) return "keybinds"
+    var pm = /^omarchy-menu-plugin\s+(enable|disable|clone|remove)\s*$/.exec(c)
+    if (pm) return "plugin-" + pm[1]
     return ""
   }
 '''
@@ -75,4 +96,10 @@ if os.path.isfile(menu):
     s = s.replace(
       "    else if (row.action) run(row.action)",
       "    else if (row.action) { var nv = nativeView(row.action); if (nv) host.view = nv; else run(row.action) }", 1)
+    write(menu, s)
+  elif "plugin-" not in s:
+    s = s.replace('    if (/^omarchy-menu-keybindings\\s*$/.test(c)) return "keybinds"\n',
+      '    if (/^omarchy-menu-keybindings\\s*$/.test(c)) return "keybinds"\n'
+      '    var pm = /^omarchy-menu-plugin\\s+(enable|disable|clone|remove)\\s*$/.exec(c)\n'
+      '    if (pm) return "plugin-" + pm[1]\n', 1)
     write(menu, s)
