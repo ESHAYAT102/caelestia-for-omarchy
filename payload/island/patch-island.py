@@ -377,3 +377,55 @@ if os.path.isfile(cc_qml):
     write(cc_qml, s)
   elif "id: updateButton" not in s:
     print("patch-island: control center header not found; update button not added", file=sys.stderr)
+
+# --- pending updates -----------------------------------------------------------------
+# An addon (addons/updates) that checks for them, and a badge on the update button.
+updates_src = os.path.join(src, "updates")
+if os.path.isdir(updates_src) and os.path.isfile(addons_qml):
+  dest = os.path.join(plugin, "addons/updates")
+  os.makedirs(dest, exist_ok=True)
+  for name in os.listdir(updates_src):
+    shutil.copyfile(os.path.join(updates_src, name), os.path.join(dest, name))
+  s = read(addons_qml)
+  if 'id: "updates"' not in s:
+    entry = (
+      '    { id: "updates", name: "Updates", icon: "\\U000f06b0", color: "#ff9f0a", default: true, source: "updates/UpdatesAddon.qml",\n'
+      '      description: "Tells you about pending system updates, with a badge on the Control Center\'s update button" },\n')
+    marker = "    // Before the timer, so a call holds the island over a countdown.\n"
+    if marker in s:
+      write(addons_qml, s.replace(marker, entry + marker, 1))
+    else:
+      print("patch-island: Addons.qml marker not found; Updates not registered", file=sys.stderr)
+
+if os.path.isfile(cc_qml):
+  s = read(cc_qml)
+  tip = '      Tooltip { id: updateTip; theme: cc.host.theme; text: "Update system" }\n'
+  badge = (
+    '      readonly property var updates: cc.host.addons.root("updates")\n'
+    '      readonly property int pending: updates ? updates.count : 0\n'
+    '      Tooltip { id: updateTip; theme: cc.host.theme; text: updateButton.pending > 0 ? updateButton.pending + (updateButton.pending === 1 ? " update available" : " updates available") : "Update system" }\n'
+    '      // updatesBadge: the count of pending updates.\n'
+    '      Rectangle {\n'
+    '        visible: updateButton.pending > 0\n'
+    '        anchors.top: parent.top\n'
+    '        anchors.right: parent.right\n'
+    '        anchors.topMargin: -2\n'
+    '        anchors.rightMargin: -3\n'
+    '        width: Math.max(14, badgeText.implicitWidth + 7)\n'
+    '        height: 14\n'
+    '        radius: 7\n'
+    '        color: "#ff9f0a"\n'
+    '        Text {\n'
+    '          id: badgeText\n'
+    '          anchors.centerIn: parent\n'
+    '          text: updateButton.pending > 99 ? "99+" : String(updateButton.pending)\n'
+    '          color: "#000000"\n'
+    '          font.pixelSize: 9\n'
+    '          font.weight: Font.Bold\n'
+    '        }\n'
+    '      }\n')
+  if "updatesBadge" not in s and tip in s:
+    s = s.replace(tip, badge, 1)
+    s = s.replace('Quickshell.execDetached(["omarchy-launch-floating-terminal-with-presentation", "caelestia-update-all"])\n',
+                  'Quickshell.execDetached(["omarchy-launch-floating-terminal-with-presentation", "caelestia-update-all"])\n          if (updateButton.updates) updateButton.updates.updateStarted()\n', 1)
+    write(cc_qml, s)
