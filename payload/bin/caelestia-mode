@@ -26,6 +26,12 @@ mode_file="$state_dir/mode"
 bindings_caelestia="$state_dir/bindings.caelestia.lua"
 bindings_omarchy="$state_dir/bindings.omarchy.lua"
 bindings_overlay="$HOME/.local/share/caelestia-shell/bindings.caelestia-overlay.lua"
+# Island (https://plugins.omarchy.org/plugin.html?id=guilhermerisu.island) keeps
+# its own keybinds in a separate module that hyprland.lua loads after
+# bindings.lua, so it would override the other modes' keys unless it is parked.
+island_plugin="$HOME/.config/omarchy/plugins/guilhermerisu.island"
+island_live="$HOME/.config/hypr/island-bindings.lua"
+island_saved="$state_dir/island-bindings.lua"
 
 fail() {
   printf 'caelestia-%s: %s\n' "$mode" "$*" >&2
@@ -55,14 +61,30 @@ wait_for_caelestia() {
   fail "Caelestia shell did not become ready"
 }
 
+# Park Island's keybinds (keeping live edits made in its Settings) so the
+# non-island modes get their own keys back.
+park_island_bindings() {
+  if [[ -f $island_live ]]; then
+    cp -a "$island_live" "$island_saved"
+    rm -f "$island_live"
+  fi
+}
+
+# Island's own notification daemon plugin only belongs to island mode.
+DROP_ISLAND_NOTIFS='.plugins = ((.plugins // []) | map(select(.id != "guilhermerisu.notifications")))'
+
 mkdir -p "$state_dir"
 
 case "$mode" in
   on)
     # Re-running "on" must not restore an older snapshot over live edits.
-    if [[ $(cat "$mode_file" 2>/dev/null || true) == caelestia && -f $bindings ]]; then
+    current="$(cat "$mode_file" 2>/dev/null || true)"
+    if [[ $current == caelestia && -f $bindings ]]; then
       cp -a "$bindings" "$bindings_caelestia"
+    elif [[ $current == island && -f $bindings ]]; then
+      cp -a "$bindings" "$bindings_omarchy"
     fi
+    park_island_bindings
     if [[ -f $bindings_overlay && -f $bindings_omarchy ]] &&
        ! grep -q '^-- Caelestia-only overrides\.' "$bindings_caelestia" 2>/dev/null; then
       { cat "$bindings_omarchy"; printf '\n'; cat "$bindings_overlay"; } > "$bindings_caelestia"
@@ -75,6 +97,7 @@ case "$mode" in
       | .idle.screensaver = 300
       | .idle.lock = 86400
       | .disabledPlugins = (((.disabledPlugins // []) + ["omarchy.osd", "esh.osd", "omarchy.notifications", "esh.notification-center"]) | unique)
+      | '"$DROP_ISLAND_NOTIFS"'
     '
 
     omarchy restart shell >/dev/null 2>&1 || true
@@ -95,11 +118,13 @@ case "$mode" in
     printf 'Caelestia mode enabled.\n'
     ;;
   off)
-    if [[ $(cat "$mode_file" 2>/dev/null || true) != omarchy ]]; then
+    current="$(cat "$mode_file" 2>/dev/null || true)"
+    if [[ $current != omarchy && $current != island ]]; then
       cp -a "$bindings" "$bindings_caelestia"
     else
       cp -a "$bindings" "$bindings_omarchy"
     fi
+    park_island_bindings
     [[ -e $bindings_omarchy ]] || cp -a "$bindings" "$bindings_omarchy"
     cp -a "$bindings_omarchy" "$bindings"
 
@@ -110,6 +135,7 @@ case "$mode" in
       | .idle.lock = 300
       | .disabledPlugins = ((((.disabledPlugins // []) + ["omarchy.osd", "omarchy.notifications"]) - ["esh.notification-center", "esh.osd"]) | unique)
       | if (.disabledPlugins | length) == 0 then del(.disabledPlugins) else . end
+      | '"$DROP_ISLAND_NOTIFS"'
     '
 
     omarchy restart shell >/dev/null
@@ -119,14 +145,49 @@ case "$mode" in
     printf 'omarchy\n' > "$mode_file"
     printf 'Omarchy mode enabled.\n'
     ;;
+  island)
+    [[ -d $island_plugin ]] ||
+      fail "the Island plugin is not installed (install guilhermerisu.island from https://plugins.omarchy.org/plugin.html?id=guilhermerisu.island)"
+
+    current="$(cat "$mode_file" 2>/dev/null || true)"
+    if [[ $current == caelestia ]]; then
+      cp -a "$bindings" "$bindings_caelestia"
+    elif [[ $current == omarchy || $current == island ]]; then
+      cp -a "$bindings" "$bindings_omarchy"
+    fi
+    [[ -e $bindings_omarchy ]] || cp -a "$bindings" "$bindings_omarchy"
+    cp -a "$bindings_omarchy" "$bindings"
+    # Island's setup wrote its keybinds on first run; reuse them on later switches.
+    if [[ -f $island_saved && ! -f $island_live ]]; then
+      cp -a "$island_saved" "$island_live"
+    fi
+
+    systemctl --user disable --now "$unit" >/dev/null 2>&1 || true
+    write_json '
+        .bar.id = "guilhermerisu.island"
+      | .idle.screensaver = 150
+      | .idle.lock = 300
+      | .disabledPlugins = ((((.disabledPlugins // []) + ["omarchy.osd", "omarchy.notifications"]) - ["esh.notification-center", "esh.osd"]) | unique)
+      | .plugins = (((.plugins // []) | map(select(.id != "guilhermerisu.notifications"))) + [{"id": "guilhermerisu.notifications"}])
+    '
+
+    omarchy restart shell >/dev/null
+    wait_for_omarchy
+    hyprctl reload >/dev/null
+    [[ -z $(hyprctl configerrors) ]] || fail "Hyprland reported configuration errors"
+    printf 'island\n' > "$mode_file"
+    printf 'Island mode enabled.\n'
+    ;;
   status)
     if pgrep -f "quickshell -n -p $HOME/.local/share/caelestia-shell/qs" >/dev/null 2>&1; then
       printf 'caelestia\n'
+    elif [[ $(jq -r '.bar.id // empty' "$config" 2>/dev/null) == guilhermerisu.island ]]; then
+      printf 'island\n'
     else
       printf 'omarchy\n'
     fi
     ;;
   *)
-    fail "usage: caelestia-mode {on|off|status}"
+    fail "usage: caelestia-mode {on|off|island|status}"
     ;;
 esac

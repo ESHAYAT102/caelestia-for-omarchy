@@ -51,10 +51,13 @@ This updates both repository checkouts, runs the dotfiles repository's `install.
 ```bash
 caelestia-on
 caelestia-off
-caelestia-mode status
+caelestia-island
+caelestia-mode status   # caelestia | island | omarchy
 ```
 
 `caelestia-off` restores the captured pre-install Omarchy keybindings, built-in bar, OSD, idle timings, and stops Caelestia. `caelestia-on` restores all Caelestia customizations.
+
+`caelestia-island` (or `caelestia-mode island`) switches to the [Island](https://plugins.omarchy.org/plugin.html?id=guilhermerisu.island) dynamic-island bar: it stops Caelestia, uses the Omarchy keybindings, sets `bar.id` to `guilhermerisu.island`, enables Island's notifications plugin, and restores Island's own keybinds (`island-bindings.lua`). The other modes park those keybinds and drop the notifications plugin, so they don't leak into each other. The Island plugin itself must already be installed.
 
 ## Important keybindings
 
