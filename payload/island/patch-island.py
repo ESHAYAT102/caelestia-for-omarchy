@@ -504,3 +504,18 @@ if os.path.isfile(emoji_qml):
   s = read(emoji_qml)
   if "layer.mipmap: true" in s:
     write(emoji_qml, s.replace("layer.mipmap: true", "layer.mipmap: false"))
+
+# --- Omarchy menu: search the web when nothing matches ---------------------------
+menu_qml = os.path.join(plugin, "views/menu/OmarchyMenu.qml")
+if os.path.isfile(menu_qml):
+  s = read(menu_qml)
+  old = "    return results\n  }\n\n  function openMenu("
+  new = ("    // webSearch: nothing matched, so offer the query as a DuckDuckGo search\n"
+         "    if (q && !results.length) {\n"
+         "      return [{ addonRow: true, key: \"web-search\", label: \"Search DuckDuckGo\", detail: q,\n"
+         "        glyph: \"\\udb80\\udf49\", tile: \"#de5833\", ink: \"#ffffff\",\n"
+         "        run: function() { menu.run(\"xdg-open \" + menu.shellQuote(\"https://duckduckgo.com/?q=\" + encodeURIComponent(q))) } }]\n"
+         "    }\n"
+         "    return results\n  }\n\n  function openMenu(")
+  if "webSearch" not in s and old in s:
+    write(menu_qml, s.replace(old, new, 1))
