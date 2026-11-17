@@ -629,3 +629,12 @@ if os.path.isfile(emoji_qml):
   if "font.pixelSize: 128" in s:
     s = s.replace("font.pixelSize: 128", "font.pixelSize: 64").replace("px(36) / 128", "px(36) / 64")
     write(emoji_qml, s)
+
+# --- emoji picker: re-centre after the size change --------------------------------
+# The cell offsets (7, 6) compensated for the 128px glyph's bearings; at 64px
+# the emoji sat too far right and down, so they shrink with it.
+if os.path.isfile(emoji_qml):
+  s = read(emoji_qml)
+  if "pixelSize: 64" in s and "horizontalCenterOffset: 7\n" in s:
+    s = s.replace("horizontalCenterOffset: 7\n", "horizontalCenterOffset: 2\n").replace("verticalCenterOffset: 6\n", "verticalCenterOffset: 2\n")
+    write(emoji_qml, s)
