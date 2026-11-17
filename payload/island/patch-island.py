@@ -519,3 +519,77 @@ if os.path.isfile(menu_qml):
          "    return results\n  }\n\n  function openMenu(")
   if "webSearch" not in s and old in s:
     write(menu_qml, s.replace(old, new, 1))
+
+# --- URL shortcuts: type a name in the menu or launcher, open its URL -------------
+# Shortcuts live in ~/.config/omarchy/url-shortcuts.json (managed with
+# caelestia-url-shortcut) and match by name; a match is listed first.
+def url_shortcut_block(owner):
+  return '''
+  // urlShortcuts: name -> URL pairs from ~/.config/omarchy/url-shortcuts.json
+  property var urlShortcuts: ({})
+  FileView {
+    id: urlShortcutFile
+    path: Quickshell.env("HOME") + "/.config/omarchy/url-shortcuts.json"
+    watchChanges: true
+    printErrors: false
+    onLoaded: { try { OWNER.urlShortcuts = JSON.parse(urlShortcutFile.text()) } catch (e) { OWNER.urlShortcuts = ({}) } }
+    onLoadFailed: OWNER.urlShortcuts = ({})
+    onFileChanged: reload()
+  }
+  Process { id: urlOpener }
+  function shortcutRows(q) {
+    var needle = String(q || "").trim().toLowerCase()
+    if (!needle) return []
+    var found = []
+    Object.keys(urlShortcuts).forEach(function(name) {
+      var at = name.toLowerCase().indexOf(needle)
+      if (at < 0) return
+      var url = String(urlShortcuts[name])
+      found.push({ rank: at === 0 ? 0 : 1, name: name, url: url })
+    })
+    found.sort(function(a, b) { return a.rank - b.rank || a.name.localeCompare(b.name) })
+    return found.map(function(f) {
+      return { addonRow: true, key: "url-" + f.name, label: f.name, detail: "Open " + f.url,
+        glyph: "\\udb80\\udf37", tile: "#4f8ef7", ink: "#ffffff",
+        run: function() {
+          OWNER.host.view = "rest"
+          urlOpener.command = ["bash", "-lc", "sleep 0.15; xdg-open '" + f.url.replace(/'/g, "'\\\\''") + "'"]
+          urlOpener.startDetached()
+        } }
+    })
+  }
+'''.replace("OWNER", owner)
+
+menu_qml = os.path.join(plugin, "views/menu/OmarchyMenu.qml")
+if os.path.isfile(menu_qml):
+  s = read(menu_qml)
+  if "urlShortcuts" not in s:
+    old = "  // ---------- Navigation ----------\n"
+    old2 = "    var results = list.map(function(r) { r.key = r.itemId; return r })\n"
+    if old in s and old2 in s:
+      s = s.replace(old, url_shortcut_block("menu") + "\n" + old, 1)
+      s = s.replace(old2, old2 + "    if (q) results = shortcutRows(q).concat(results)\n", 1)
+      write(menu_qml, s)
+
+launcher_qml = os.path.join(plugin, "views/launcher/AppLauncher.qml")
+if os.path.isfile(launcher_qml):
+  s = read(launcher_qml)
+  old = "    return first.concat(results, last)\n  }\n  onChosen: function(entry) { if (entry.addonRow) entry.run(); else launch(entry) }\n"
+  if "urlShortcuts" not in s and old in s:
+    s = s.replace("    return first.concat(results, last)\n  }\n",
+                  "    return shortcutRows(text).concat(first, results, last)\n  }\n", 1)
+    anchor = "  // DesktopEntries changes when apps are installed or removed.\n"
+    s = s.replace(anchor, url_shortcut_block("launcher") + "\n" + anchor, 1)
+    write(launcher_qml, s)
+
+# The menu entries that manage the shortcuts.
+ext = os.path.expanduser("~/.config/omarchy/extensions/omarchy-menu.jsonc")
+if os.path.isfile(ext):
+  s = read(ext)
+  if '"urls"' not in s:
+    entries = ('  "urls": {"icon":"\\udb80\\udf37","label":"URL Shortcuts","aliases":["url","urls","shortcut","shortcuts","bookmarks"]},\n'
+               '  "urls.add": {"icon":"+","label":"Add shortcut","action":"omarchy-launch-floating-terminal-with-presentation caelestia-url-shortcut add"},\n'
+               '  "urls.remove": {"icon":"-","label":"Remove shortcut","action":"omarchy-launch-floating-terminal-with-presentation caelestia-url-shortcut remove"},\n'
+               '  "urls.edit": {"icon":"\\udb80\\udd1f","label":"Edit shortcuts file","action":"omarchy-launch-editor ~/.config/omarchy/url-shortcuts.json"},\n')
+    i = s.rindex("}")
+    write(ext, s[:i].rstrip("\n") + "\n" + entries + s[i:])

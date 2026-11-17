@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Manage URL shortcuts for the island's menu and launcher.
+# Typing a shortcut's name there puts a row on top that opens its URL in the
+# default browser. Shortcuts live in ~/.config/omarchy/url-shortcuts.json as
+# {"name": "https://..."}.
+#   caelestia-url-shortcut add      ask for a name and URL
+#   caelestia-url-shortcut remove   pick one to delete
+#   caelestia-url-shortcut list
+set -euo pipefail
+FILE="$HOME/.config/omarchy/url-shortcuts.json"
+[[ -s $FILE ]] || { mkdir -p "$(dirname "$FILE")"; echo '{}' > "$FILE"; }
+
+case "${1:-list}" in
+  add)
+    name=$(gum input --prompt "Shortcut name > " --placeholder "gh") || exit 0
+    [[ -n $name ]] || exit 0
+    url=$(gum input --prompt "URL > " --placeholder "https://github.com") || exit 0
+    [[ -n $url ]] || exit 0
+    [[ $url == *://* ]] || url="https://$url"
+    tmp=$(mktemp)
+    jq --arg n "$name" --arg u "$url" '.[$n] = $u' "$FILE" > "$tmp" && mv "$tmp" "$FILE"
+    echo "Saved: $name -> $url"; sleep 1
+    ;;
+  remove)
+    name=$(jq -r 'to_entries[] | "\(.key)\t\(.value)"' "$FILE" | gum choose --header "Remove which shortcut?" | cut -f1) || exit 0
+    [[ -n $name ]] || exit 0
+    tmp=$(mktemp)
+    jq --arg n "$name" 'del(.[$n])' "$FILE" > "$tmp" && mv "$tmp" "$FILE"
+    echo "Removed: $name"; sleep 1
+    ;;
+  list) jq -r 'to_entries[] | "\(.key)\t\(.value)"' "$FILE" ;;
+  *) echo "usage: caelestia-url-shortcut add|remove|list" >&2; exit 1 ;;
+esac
