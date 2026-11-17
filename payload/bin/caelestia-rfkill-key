@@ -7,13 +7,31 @@ Grabbing the "Wireless hotkeys" input device (EVIOCGRAB) takes the key away
 from that handler: nothing is switched off, and this runs the update instead.
 Needs read access to the device (the udev rule, uaccess), see setup.sh.
 """
+import threading
 import fcntl, glob, os, struct, subprocess, sys, time
 
 KEY_RFKILL = 247
 EVIOCGRAB = 0x40044590
 EV_KEY = 1
 EVENT = struct.Struct("llHHi")  # struct input_event on 64-bit
-COMMAND = ["omarchy-shell", "shell", "toggle", "io.github.andyweiboan.missioncontrol", "{}"]
+MC = "io.github.andyweiboan.missioncontrol"
+
+
+def toggle_mission_control():
+    """Open or close Mission Control by what is on screen.
+
+    The plugin's own `toggle` goes by what it last asked for, which drifts
+    when it closes itself (a click, a picked window), so the next press does
+    nothing. Whether its layer exists is the truth.
+    """
+    try:
+        layers = subprocess.run(["hyprctl", "layers"], capture_output=True, text=True, timeout=3).stdout
+    except (OSError, subprocess.SubprocessError):
+        layers = ""
+    action = "hide" if "namespace: mission-control" in layers else "summon"
+    args = [MC] if action == "hide" else [MC, "{}"]
+    subprocess.run(["omarchy-shell", "shell", action] + args, timeout=5,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def find_device():
@@ -39,10 +57,10 @@ def main():
         data = os.read(fd, EVENT.size * 16)
         for i in range(0, len(data) - EVENT.size + 1, EVENT.size):
             _, _, etype, code, value = EVENT.unpack_from(data, i)
-            if etype == EV_KEY and code == KEY_RFKILL and value == 1 and time.time() - last > 2:
+            if etype == EV_KEY and code == KEY_RFKILL and value == 1 and time.time() - last > 0.4:
                 last = time.time()
                 print("airplane key pressed, toggling Mission Control", flush=True)
-                subprocess.Popen(COMMAND, start_new_session=True)
+                threading.Thread(target=toggle_mission_control, daemon=True).start()
 
 
 if __name__ == "__main__":
