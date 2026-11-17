@@ -24,6 +24,16 @@ Addon {
     onTriggered: { updatesAddon.refresh(); if (--left <= 0) stop() } }
   function updateStarted() { afterUpdate.left = 6; afterUpdate.restart() }
 
+  // Any update, however it was started (the button, SUPER + U, a terminal),
+  // writes to the pacman log, so look again shortly after it goes quiet.
+  FileView {
+    path: "/var/log/pacman.log"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: logQuiet.restart()
+  }
+  Timer { id: logQuiet; interval: 20 * 1000; onTriggered: updatesAddon.refresh() }
+
   Process {
     id: checker
     command: ["caelestia-check-updates"]
