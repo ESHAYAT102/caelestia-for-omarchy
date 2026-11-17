@@ -429,3 +429,11 @@ if os.path.isfile(cc_qml):
     s = s.replace('Quickshell.execDetached(["omarchy-launch-floating-terminal-with-presentation", "caelestia-update-all"])\n',
                   'Quickshell.execDetached(["omarchy-launch-floating-terminal-with-presentation", "caelestia-update-all"])\n          if (updateButton.updates) updateButton.updates.updateStarted()\n', 1)
     write(cc_qml, s)
+
+# --- a wider resting island ----------------------------------------------------
+if os.path.isfile(island_qml):
+  s = read(island_qml)
+  old_w = "            : 100 + clockExtra\n"
+  new_w = "            : 100 + clockExtra + 90  // restWider\n"
+  if old_w in s:
+    write(island_qml, s.replace(old_w, new_w, 1))
