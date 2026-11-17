@@ -429,3 +429,27 @@ if os.path.isfile(cc_qml):
     s = s.replace('Quickshell.execDetached(["omarchy-launch-floating-terminal-with-presentation", "caelestia-update-all"])\n',
                   'Quickshell.execDetached(["omarchy-launch-floating-terminal-with-presentation", "caelestia-update-all"])\n          if (updateButton.updates) updateButton.updates.updateStarted()\n', 1)
     write(cc_qml, s)
+
+# --- Claude / ChatGPT usage rings beside the resting clock ----------------------
+usage_src = os.path.join(src, "usage")
+if os.path.isdir(usage_src) and os.path.isfile(island_qml):
+  shutil.copyfile(os.path.join(usage_src, "UsageRings.qml"), os.path.join(plugin, "components/UsageRings.qml"))
+  shutil.copyfile(os.path.join(usage_src, "claude.svg"), os.path.join(plugin, "components/usage-claude.svg"))
+  shutil.copyfile(os.path.join(usage_src, "openai.svg"), os.path.join(plugin, "components/usage-openai.svg"))
+  s = read(island_qml)
+  if "usageRings" not in s:
+    clock_line = "          IslandLabel { id: clockLabel; host: root; pill: island.activePill; anchors.centerIn: parent }\n"
+    block = (clock_line +
+      "          // usageRings: Claude and ChatGPT usage left, either side of the resting clock.\n"
+      "          UsageRings {\n"
+      "            id: usageRings\n"
+      "            host: root\n"
+      "            clock: clockLabel\n"
+      "            anchors.fill: parent\n"
+      "            shown: root.view === \"rest\" && root.restingFree && !island.activePill && !island.isGlanceExpanded && !root.setup.needsSetup\n"
+      "          }\n")
+    old_w = "            : 100 + clockExtra\n"
+    new_w = "            : 100 + clockExtra + (usageRings.shown ? usageRings.extra : 0)\n"
+    if clock_line in s and old_w in s:
+      s = s.replace(clock_line, block, 1).replace(old_w, new_w, 1)
+      write(island_qml, s)

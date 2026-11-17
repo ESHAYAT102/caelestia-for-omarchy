@@ -205,6 +205,9 @@ install_payload "$ROOT/payload/island/audio/AudioAddon.qml" "$PREFIX/island/audi
 install_payload "$ROOT/payload/island/audio/AudioView.qml" "$PREFIX/island/audio/AudioView.qml"
 install_payload "$ROOT/payload/island/voxtype/VoxtypeAddon.qml" "$PREFIX/island/voxtype/VoxtypeAddon.qml"
 install_payload "$ROOT/payload/island/voxtype/VoxtypePill.qml" "$PREFIX/island/voxtype/VoxtypePill.qml"
+install_payload "$ROOT/payload/island/usage/UsageRings.qml" "$PREFIX/island/usage/UsageRings.qml"
+install_payload "$ROOT/payload/island/usage/claude.svg" "$PREFIX/island/usage/claude.svg"
+install_payload "$ROOT/payload/island/usage/openai.svg" "$PREFIX/island/usage/openai.svg"
 install_payload "$ROOT/payload/island/updates/UpdatesAddon.qml" "$PREFIX/island/updates/UpdatesAddon.qml"
 if [[ $(cat "$STATE/mode" 2>/dev/null || true) == omarchy ]]; then
   cp -a "$STATE/bindings.omarchy.lua" "$HOME/.config/hypr/bindings.lua"
