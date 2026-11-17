@@ -437,3 +437,16 @@ if os.path.isfile(island_qml):
   new_w = "            : 100 + clockExtra + 45  // restWider\n"
   if old_w in s:
     write(island_qml, s.replace(old_w, new_w, 1))
+
+# --- the workspace pill as wide as the resting island ---------------------------
+ws_qml = os.path.join(plugin, "components/WorkspacePill.qml")
+if os.path.isfile(island_qml) and os.path.isfile(ws_qml):
+  s = read(island_qml)
+  anchor = "  readonly property real clockHeight:"
+  if "restingWidth" not in s and anchor in s:
+    s = s.replace(anchor, "  // restingWidth: what the idle island measures (see restWider), for pills that match it.\n  readonly property real restingWidth: island.clockExtra + 145\n" + anchor, 1)
+    write(island_qml, s)
+  w = read(ws_qml)
+  old = "  pillWidth: host.workspaceIds.length * (slot + gap) + 42\n"
+  if old in w:
+    write(ws_qml, w.replace(old, "  pillWidth: Math.max(host.workspaceIds.length * (slot + gap) + 42, host.restingWidth)\n", 1))
