@@ -76,7 +76,7 @@ DesignBase {
   readonly property bool charging: hasBattery && (battery.state === UPowerDeviceState.Charging || !UPower.onBattery)
 
   Row {
-    visible: lock.hasBattery
+    visible: false  // battery readout removed from the island lock screen
     anchors.top: parent.top
     anchors.right: parent.right
     anchors.topMargin: 18
