@@ -21,7 +21,10 @@ hl.unbind("SUPER + K")
 o.bind("SUPER + K", "Keybindings",
   "omarchy-shell guilhermerisu.island show keybinds")
 
--- XF86Display stays Mission Control (base bindings).
+-- Mission Control key: show/hide the island (both "Hide automatically" options).
+hl.unbind("XF86Display")
+o.bind("XF86Display", "Show/hide Island",
+  "omarchy-shell guilhermerisu.island toggleAutoHide")
 hl.unbind("SUPER + CTRL + A")
 o.bind("SUPER + CTRL + A", "Audio", "omarchy-shell guilhermerisu.island show audio")
 -- SUPER + Z shows/hides the island (both "Hide automatically" options).

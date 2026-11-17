@@ -1,5 +1,5 @@
 [Unit]
-Description=Airplane-mode key opens T3 Code (island mode)
+Description=Airplane-mode key toggles Mission Control (island mode)
 
 [Service]
 ExecStart=%h/.local/bin/caelestia-rfkill-key
