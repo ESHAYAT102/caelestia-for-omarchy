@@ -32,3 +32,6 @@ hl.unbind("SUPER + Z")
 
 -- The airplane-mode key (runs the update) is grabbed by caelestia-rfkill-key,
 -- since the kernel would toggle the radios before a binding saw it.
+
+-- SUPER + U runs the Omarchy update in the floating update window.
+o.bind("SUPER + U", "Update Omarchy", "omarchy-launch-floating-terminal-with-presentation omarchy-update")
