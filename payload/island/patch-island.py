@@ -638,3 +638,10 @@ if os.path.isfile(emoji_qml):
   if "pixelSize: 64" in s and "horizontalCenterOffset: 7\n" in s:
     s = s.replace("horizontalCenterOffset: 7\n", "horizontalCenterOffset: 2\n").replace("verticalCenterOffset: 6\n", "verticalCenterOffset: 2\n")
     write(emoji_qml, s)
+
+# Final nudge: the emoji sat ~2px right of and below the highlight's centre.
+if os.path.isfile(emoji_qml):
+  s = read(emoji_qml)
+  if "horizontalCenterOffset: 2\n" in s:
+    s = s.replace("horizontalCenterOffset: 2\n", "horizontalCenterOffset: 1\n").replace("verticalCenterOffset: 2\n", "verticalCenterOffset: 1\n")
+    write(emoji_qml, s)
