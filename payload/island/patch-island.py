@@ -619,3 +619,13 @@ if os.path.isfile(ext):
     entry = '  "trigger.tailscale": {"icon":"\\udb80\\udf37","label":"Tailscale","aliases":["tailscale","tailnet","devices","vpn"],"action":"omarchy-shell guilhermerisu.island show tailscale"},\n'
     i = s.rindex("}")
     write(ext, s[:i].rstrip("\n") + "\n" + entry + s[i:])
+
+# --- emoji picker: glyph cache exhaustion ----------------------------------------
+# Drawn at 128px, the emoji fill Qt's glyph cache after a little scrolling and
+# searching, and from then on emoji come out blank until the shell restarts.
+# 64px takes a quarter of the space and is still shrunk with a smooth layer.
+if os.path.isfile(emoji_qml):
+  s = read(emoji_qml)
+  if "font.pixelSize: 128" in s:
+    s = s.replace("font.pixelSize: 128", "font.pixelSize: 64").replace("px(36) / 128", "px(36) / 64")
+    write(emoji_qml, s)
