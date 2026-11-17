@@ -434,6 +434,6 @@ if os.path.isfile(cc_qml):
 if os.path.isfile(island_qml):
   s = read(island_qml)
   old_w = "            : 100 + clockExtra\n"
-  new_w = "            : 100 + clockExtra + 90  // restWider\n"
+  new_w = "            : 100 + clockExtra + 45  // restWider\n"
   if old_w in s:
     write(island_qml, s.replace(old_w, new_w, 1))
