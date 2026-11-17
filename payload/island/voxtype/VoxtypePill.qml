@@ -104,8 +104,8 @@ Item {
     }
   }
   Text {
-    anchors.left: lead.right
-    anchors.leftMargin: 10
+    anchors.right: parent.right
+    anchors.rightMargin: 16
     anchors.verticalCenter: parent.verticalCenter
     visible: !pill.recording
     text: "Transcribing"
