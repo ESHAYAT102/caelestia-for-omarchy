@@ -35,3 +35,7 @@ hl.unbind("SUPER + Z")
 
 -- SUPER + U runs the Omarchy update in the floating update window.
 o.bind("SUPER + U", "Update Omarchy", "omarchy-launch-floating-terminal-with-presentation omarchy-update")
+
+-- SUPER + CTRL + T shows the Tailscale devices in the island.
+hl.unbind("SUPER + CTRL + T")
+o.bind("SUPER + CTRL + T", "Tailscale devices", "omarchy-shell guilhermerisu.island show tailscale")

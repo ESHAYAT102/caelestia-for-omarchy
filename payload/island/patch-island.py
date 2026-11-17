@@ -593,3 +593,29 @@ if os.path.isfile(ext):
                '  "urls.edit": {"icon":"\\udb80\\udd1f","label":"Edit shortcuts file","action":"omarchy-launch-editor ~/.config/omarchy/url-shortcuts.json"},\n')
     i = s.rindex("}")
     write(ext, s[:i].rstrip("\n") + "\n" + entries + s[i:])
+
+# --- Tailscale devices view -------------------------------------------------------
+ts_src = os.path.join(src, "tailscale")
+if os.path.isdir(ts_src) and os.path.isfile(addons_qml):
+  dest = os.path.join(plugin, "addons/tailscale")
+  os.makedirs(dest, exist_ok=True)
+  for name in os.listdir(ts_src):
+    shutil.copyfile(os.path.join(ts_src, name), os.path.join(dest, name))
+  s = read(addons_qml)
+  if 'id: "tailscale"' not in s:
+    entry = (
+      '    { id: "tailscale", name: "Tailscale", icon: "\\U000f0337", color: "#4f8ef7", default: true, source: "tailscale/TailscaleAddon.qml",\n'
+      '      description: "Your tailnet devices: who is online, their IPs and names (show tailscale)" },\n')
+    marker = '    { id: "plugins", name: "Plugins"'
+    if marker in s:
+      write(addons_qml, s.replace(marker, entry + marker, 1))
+    else:
+      print("patch-island: Addons.qml marker not found; Tailscale not registered", file=sys.stderr)
+
+# Menu entry for the Tailscale view.
+if os.path.isfile(ext):
+  s = read(ext)
+  if '"trigger.tailscale"' not in s:
+    entry = '  "trigger.tailscale": {"icon":"\\udb80\\udf37","label":"Tailscale","aliases":["tailscale","tailnet","devices","vpn"],"action":"omarchy-shell guilhermerisu.island show tailscale"},\n'
+    i = s.rindex("}")
+    write(ext, s[:i].rstrip("\n") + "\n" + entry + s[i:])
