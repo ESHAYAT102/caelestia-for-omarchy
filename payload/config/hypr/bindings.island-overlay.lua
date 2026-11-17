@@ -27,10 +27,8 @@ o.bind("XF86Display", "Show/hide Island",
   "omarchy-shell guilhermerisu.island toggleAutoHide")
 hl.unbind("SUPER + CTRL + A")
 o.bind("SUPER + CTRL + A", "Audio", "omarchy-shell guilhermerisu.island show audio")
--- SUPER + Z shows/hides the island (both "Hide automatically" options).
+-- Omanote's SUPER + Z isn't wanted with the island.
 hl.unbind("SUPER + Z")
-o.bind("SUPER + Z", "Show/hide Island",
-  "omarchy-shell guilhermerisu.island toggleAutoHide")
 
 -- The airplane-mode key (runs the update) is grabbed by caelestia-rfkill-key,
 -- since the kernel would toggle the radios before a binding saw it.
