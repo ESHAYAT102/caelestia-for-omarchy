@@ -429,34 +429,3 @@ if os.path.isfile(cc_qml):
     s = s.replace('Quickshell.execDetached(["omarchy-launch-floating-terminal-with-presentation", "caelestia-update-all"])\n',
                   'Quickshell.execDetached(["omarchy-launch-floating-terminal-with-presentation", "caelestia-update-all"])\n          if (updateButton.updates) updateButton.updates.updateStarted()\n', 1)
     write(cc_qml, s)
-
-# --- Clawd on the resting island ----------------------------------------------
-mascot_src = os.path.join(src, "mascot")
-if os.path.isdir(mascot_src) and os.path.isfile(island_qml):
-  shutil.copyfile(os.path.join(mascot_src, "RestingMascot.qml"), os.path.join(plugin, "components/RestingMascot.qml"))
-  s = read(island_qml)
-  # The usage rings this replaces.
-  if "usageRings" in s:
-    a = s.index("          // usageRings:")
-    b = s.index("          }\n", s.index("UsageRings {", a)) + len("          }\n")
-    s = s[:a] + s[b:]
-    s = s.replace(" + (usageRings.shown ? usageRings.extra : 0)", "")
-  for f in ("components/UsageRings.qml", "components/usage-claude.svg", "components/usage-openai.svg"):
-    try: os.remove(os.path.join(plugin, f))
-    except OSError: pass
-  if "restingMascot" not in s:
-    clock_line = "          IslandLabel { id: clockLabel; host: root; pill: island.activePill; anchors.centerIn: parent }\n"
-    block = (clock_line +
-      "          // restingMascot: Clawd, playing on the idle island.\n"
-      "          RestingMascot {\n"
-      "            id: restingMascot\n"
-      "            host: root\n"
-      "            clock: clockLabel\n"
-      "            anchors.fill: parent\n"
-      "            shown: root.view === \"rest\" && root.restingFree && !island.activePill && !island.isGlanceExpanded && !root.setup.needsSetup\n"
-      "          }\n")
-    old_w = "            : 100 + clockExtra\n"
-    new_w = "            : 100 + clockExtra + (restingMascot.shown ? restingMascot.extra : 0)\n"
-    if clock_line in s and old_w in s:
-      s = s.replace(clock_line, block, 1).replace(old_w, new_w, 1)
-  write(island_qml, s)
