@@ -645,3 +645,10 @@ if os.path.isfile(emoji_qml):
   if "horizontalCenterOffset: 2\n" in s:
     s = s.replace("horizontalCenterOffset: 2\n", "horizontalCenterOffset: 1\n").replace("verticalCenterOffset: 2\n", "verticalCenterOffset: 1\n")
     write(emoji_qml, s)
+
+# One more nudge up and left: the picture's visible mass still looked low and right.
+if os.path.isfile(emoji_qml):
+  s = read(emoji_qml)
+  if "horizontalCenterOffset: 1\n" in s:
+    s = s.replace("horizontalCenterOffset: 1\n", "horizontalCenterOffset: -1\n").replace("verticalCenterOffset: 1\n", "verticalCenterOffset: -1\n")
+    write(emoji_qml, s)
