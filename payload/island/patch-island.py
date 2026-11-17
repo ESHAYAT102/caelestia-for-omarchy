@@ -444,8 +444,13 @@ if os.path.isfile(island_qml) and os.path.isfile(ws_qml):
   s = read(island_qml)
   anchor = "  readonly property real clockHeight:"
   if "restingWidth" not in s and anchor in s:
-    s = s.replace(anchor, "  // restingWidth: what the idle island measures (see restWider), for pills that match it.\n  readonly property real restingWidth: island.clockExtra + 145\n" + anchor, 1)
-    write(island_qml, s)
+    s = s.replace(anchor, "  // restingWidth: what the idle island measures (see restWider), for pills that match it.\n  property real restingWidth: 145\n" + anchor, 1)
+  elif "readonly property real restingWidth: island.clockExtra + 145" in s:
+    s = s.replace("  readonly property real restingWidth: island.clockExtra + 145\n", "  property real restingWidth: 145\n", 1)
+  glance = "          GlanceBar {\n            id: glanceBar\n"
+  if "restingWidthBinding" not in s and glance in s:
+    s = s.replace(glance, "          Binding { id: restingWidthBinding; target: root; property: \"restingWidth\"; value: island.clockExtra + 145 }\n" + glance, 1)
+  write(island_qml, s)
   w = read(ws_qml)
   old = "  pillWidth: host.workspaceIds.length * (slot + gap) + 42\n"
   if old in w:
