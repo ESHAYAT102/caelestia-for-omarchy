@@ -467,3 +467,32 @@ if os.path.isfile(emoji_qml):
          "      'sleep 0.2; kill \"$copy\" 2>/dev/null',\n")
   if "zenTyping" not in s and old in s:
     write(emoji_qml, s.replace(old, new, 1))
+
+# --- FileView.text() in signal handlers -----------------------------------------
+# On this Quickshell a bare text() inside onLoaded can resolve to a property and
+# throw "Property 'text' ... is not a function", which left the clipboard, emoji
+# picker, Omarchy menu and launcher empty. Calling it on the FileView's id works.
+def explicit_text(rel, needle, ident, call_old, call_new):
+  path = os.path.join(plugin, rel)
+  if not os.path.isfile(path):
+    return
+  s = read(path)
+  if call_old not in s or call_new in s:
+    return
+  if needle and needle in s and ("id: " + ident) not in s:
+    head, _, tail = needle.partition("FileView {\n")
+    s = s.replace(needle, head + "FileView {\n    id: " + ident + "\n" + tail, 1)
+  write(path, s.replace(call_old, call_new, 1))
+
+explicit_text("views/clipboard/ClipboardList.qml", "", "historyFile",
+  "clipboard.historyLoaded(text())", "clipboard.historyLoaded(historyFile.text())")
+explicit_text("views/emoji/EmojiPicker.qml", "  FileView {\n", "emojiFile",
+  "EmojiSearch.parseEmojis(text())", "EmojiSearch.parseEmojis(emojiFile.text())")
+explicit_text("views/menu/OmarchyMenu.qml", '  FileView {\n    path: menu.omarchyPath + "/default/omarchy/omarchy-menu.jsonc"\n', "menuDefaultFile",
+  "menu.defaultItems = MenuModel.parseMenuJsonc(text())", "menu.defaultItems = MenuModel.parseMenuJsonc(menuDefaultFile.text())")
+explicit_text("views/menu/OmarchyMenu.qml", '  FileView {\n    path: menu.host.home + "/.config/omarchy/extensions/omarchy-menu.jsonc"\n', "menuUserFile",
+  "menu.userItems = MenuModel.parseMenuJsonc(text())", "menu.userItems = MenuModel.parseMenuJsonc(menuUserFile.text())")
+explicit_text("views/launcher/AppLauncher.qml", '  FileView {\n    path: launcher.omarchyPath + "/default/omarchy/launcher.hides"\n', "launcherHidesFile",
+  "launcher.configuredHidden = launcher.idSet(text())", "launcher.configuredHidden = launcher.idSet(launcherHidesFile.text())")
+explicit_text("services/ClipboardWatcher.qml", '  FileView {\n    path: watcher.home + "/.local/state/omarchy/clipboard-history.json"\n', "watchHistoryFile",
+  "watcher.historyChanged(text())", "watcher.historyChanged(watchHistoryFile.text())")
