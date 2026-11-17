@@ -652,3 +652,10 @@ if os.path.isfile(emoji_qml):
   if "horizontalCenterOffset: 1\n" in s:
     s = s.replace("horizontalCenterOffset: 1\n", "horizontalCenterOffset: -1\n").replace("verticalCenterOffset: 1\n", "verticalCenterOffset: -1\n")
     write(emoji_qml, s)
+
+# Asked for 2 screen px right and down from the previous spot (about 1.25 units).
+if os.path.isfile(emoji_qml):
+  s = read(emoji_qml)
+  if "horizontalCenterOffset: -1\n" in s:
+    s = s.replace("horizontalCenterOffset: -1\n", "horizontalCenterOffset: 0.25\n").replace("verticalCenterOffset: -1\n", "verticalCenterOffset: 0.25\n")
+    write(emoji_qml, s)
