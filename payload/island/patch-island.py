@@ -497,16 +497,10 @@ explicit_text("views/launcher/AppLauncher.qml", '  FileView {\n    path: launche
 explicit_text("services/ClipboardWatcher.qml", '  FileView {\n    path: watcher.home + "/.local/state/omarchy/clipboard-history.json"\n', "watchHistoryFile",
   "watcher.historyChanged(text())", "watcher.historyChanged(watchHistoryFile.text())")
 
-# --- emoji picker: refresh recycled cells ---------------------------------------
-# The grid recycles its cells while you type, and a cell's cached layer sometimes
-# kept the previous (or an empty) picture, so some emoji showed up blank. Rebuild
-# the layer whenever a cell gets a different emoji.
+# --- emoji picker: blank emoji ---------------------------------------------------
+# With a mipmapped layer some emoji (cat, wilted flower...) rendered blank.
+# A plain smooth layer draws all of them and still looks clean.
 if os.path.isfile(emoji_qml):
   s = read(emoji_qml)
-  old = "        layer.mipmap: true\n      }\n"
-  new = ("        layer.mipmap: true\n"
-         "        // layerRefresh: rebuild the cached layer when a recycled cell gets another emoji\n"
-         "        onTextChanged: { layer.enabled = false; Qt.callLater(function() { layer.enabled = true }) }\n"
-         "      }\n")
-  if "layerRefresh" not in s and old in s:
-    write(emoji_qml, s.replace(old, new, 1))
+  if "layer.mipmap: true" in s:
+    write(emoji_qml, s.replace("layer.mipmap: true", "layer.mipmap: false"))
