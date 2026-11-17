@@ -11,20 +11,20 @@ Item {
   property bool shown: false
 
   readonly property real ringSize: 26
-  readonly property real gap: 9
+  readonly property real gap: 20
   property var claudeRecord: null
   property var codexRecord: null
   readonly property string usageDir: host.home + "/.local/state/omarchy/agents/usage"
 
-  // Fraction left (0-1) of the tighter window, or -1 with no reading.
+  // Fraction left (0-1) of the 5-hour window, or -1 with no reading.
   function fractionLeft(record) {
     var limits = record && record.limits ? record.limits : []
-    var used = -1
     for (var i = 0; i < limits.length; i++) {
+      var label = String(limits[i].label || "")
       var p = Number(limits[i].percent)
-      if (!isNaN(p)) used = Math.max(used, p)
+      if (/5.?h|session/i.test(label) && !isNaN(p)) return Math.max(0, Math.min(1, 1 - p))
     }
-    return used < 0 ? -1 : Math.max(0, Math.min(1, 1 - used))
+    return -1
   }
   readonly property real claudeLeft: fractionLeft(claudeRecord)
   readonly property real codexLeft: fractionLeft(codexRecord)
