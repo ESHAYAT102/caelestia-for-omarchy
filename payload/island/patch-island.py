@@ -450,3 +450,15 @@ if os.path.isfile(island_qml) and os.path.isfile(ws_qml):
   old = "  pillWidth: host.workspaceIds.length * (slot + gap) + 42\n"
   if old in w:
     write(ws_qml, w.replace(old, "  pillWidth: Math.max(host.workspaceIds.length * (slot + gap) + 42, host.restingWidth)\n", 1))
+
+# --- emoji picker: type straight into Zen / Firefox -----------------------------
+emoji_qml = os.path.join(plugin, "views/emoji/EmojiPicker.qml")
+if os.path.isfile(emoji_qml):
+  s = read(emoji_qml)
+  old = "      'sleep 0.25; wtype -M shift -k Insert -m shift 2>/dev/null; sleep 0.2; kill \"$copy\" 2>/dev/null',\n"
+  new = ("      'sleep 0.25; ' +\n"
+         "      // zenTyping: Zen and Firefox ignore the Shift+Insert paste, so type the emoji into them.\n"
+         "      'case \"$(hyprctl activewindow -j 2>/dev/null | jq -r .class)\" in zen*|firefox*|Zen*|Firefox*) wtype -- \"$1\" 2>/dev/null;; *) wtype -M shift -k Insert -m shift 2>/dev/null;; esac; ' +\n"
+         "      'sleep 0.2; kill \"$copy\" 2>/dev/null',\n")
+  if "zenTyping" not in s and old in s:
+    write(emoji_qml, s.replace(old, new, 1))
