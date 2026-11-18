@@ -196,6 +196,8 @@ set_lock_design() {  # set_lock_design <id|"">; empty removes the selection
 enter_island_lock() {
   [[ -d $lock_dir && -f $lock_design_src ]] || return 0
   install -m 644 "$lock_design_src" "$lock_dir/MacOS.qml"
+  # Shader for the liquid glass clock; lives in a subfolder so it is not scanned as a design.
+  install -Dm644 "${lock_design_src%/*}/macos-glass/glass.frag.qsb" "$lock_dir/macos-glass/glass.frag.qsb"
   patch_lock_blank on
   if [[ ! -e $lock_design_prev ]]; then
     jq -r '.design // ""' "$lock_settings" 2>/dev/null > "$lock_design_prev" || : > "$lock_design_prev"

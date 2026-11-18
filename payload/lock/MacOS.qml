@@ -27,6 +27,10 @@ DesignBase {
   }
 
   // ----- Wallpaper -----
+  // Everything behind the clock; the liquid glass clock refracts this.
+  Item {
+    id: backdropStack
+    anchors.fill: parent
   Rectangle { anchors.fill: parent; color: "#101014" }
 
   Image {
@@ -60,6 +64,16 @@ DesignBase {
       GradientStop { position: 0.5; color: Qt.rgba(0, 0, 0, 0.10) }
       GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.35) }
     }
+  }
+  }
+
+  ShaderEffectSource {
+    id: backdropSrc
+    sourceItem: backdropStack
+    live: true
+    visible: false
+    width: lock.width
+    height: lock.height
   }
 
   MouseArea {
@@ -134,23 +148,64 @@ DesignBase {
       font.pixelSize: Math.round(lock.height * 0.03)
       font.weight: Font.DemiBold
     }
-    Text {
+    // The time, as liquid glass: the blurred wallpaper is refracted through
+    // the digits (lens-like at the edges, a little colour dispersion), with a
+    // bright rim lit from the top left, a milky body and a faint shadow
+    // (macos-glass/glass.frag).
+    Item {
+      id: glassClock
       anchors.horizontalCenter: parent.horizontalCenter
-      text: {
-        var h = lock.now.getHours()
-        h = h % 12 === 0 ? 12 : h % 12
-        var m = lock.now.getMinutes()
-        var sec = lock.now.getSeconds()
-        return h + ":" + (m < 10 ? "0" + m : m) + ":" + (sec < 10 ? "0" + sec : sec) + (lock.now.getHours() < 12 ? " AM" : " PM")
+      width: timeLabel.implicitWidth
+      height: timeLabel.implicitHeight
+      readonly property real pad: Math.round(lock.height * 0.04)
+      property vector2d origin: Qt.vector2d(0, 0)
+      function updateOrigin() {
+        var p = glassFx.mapToItem(backdropStack, 0, 0)
+        origin = Qt.vector2d(p.x, p.y)
       }
-      color: lock.ink
-      opacity: 0.92
-      font.family: lock.face
-      font.pixelSize: Math.round(lock.height * 0.13)
-      font.weight: Font.DemiBold
-      font.features: { "tnum": 1 }
-      style: Text.Raised
-      styleColor: Qt.rgba(0, 0, 0, 0.12)
+      onXChanged: updateOrigin()
+      onWidthChanged: updateOrigin()
+      Component.onCompleted: updateOrigin()
+      Connections { target: lock; function onHeightChanged() { glassClock.updateOrigin() } function onWidthChanged() { glassClock.updateOrigin() } }
+
+      Item {
+        id: maskItem
+        anchors.fill: parent
+        anchors.margins: -glassClock.pad
+        Text {
+          id: timeLabel
+          anchors.centerIn: parent
+          text: {
+            var h = lock.now.getHours()
+            h = h % 12 === 0 ? 12 : h % 12
+            var m = lock.now.getMinutes()
+            var sec = lock.now.getSeconds()
+            return h + ":" + (m < 10 ? "0" + m : m) + ":" + (sec < 10 ? "0" + sec : sec) + (lock.now.getHours() < 12 ? " AM" : " PM")
+          }
+          color: "white"
+          font.family: lock.face
+          font.pixelSize: Math.round(lock.height * 0.13)
+          font.weight: Font.Bold
+          font.features: { "tnum": 1 }
+        }
+      }
+      ShaderEffectSource { id: maskSrc; sourceItem: maskItem; hideSource: true; live: true; visible: false }
+      ShaderEffect {
+        id: glassFx
+        anchors.fill: parent
+        anchors.margins: -glassClock.pad
+        property var mask: maskSrc
+        property var backdrop: backdropSrc
+        property vector2d size: Qt.vector2d(width, height)
+        property real refract_px: lock.height * 0.017
+        property real rim: 1.0
+        property real tint: 0.13
+        property vector2d origin: glassClock.origin
+        property vector2d stage: Qt.vector2d(lock.width, lock.height)
+        property real soft: lock.height * 0.0055
+        fragmentShader: Qt.resolvedUrl("macos-glass/glass.frag.qsb")
+        onWidthChanged: glassClock.updateOrigin()
+      }
     }
   }
 
