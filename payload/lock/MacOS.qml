@@ -123,7 +123,7 @@ DesignBase {
     anchors.top: parent.top
     anchors.topMargin: Math.round(parent.height * 0.1)
     anchors.horizontalCenter: parent.horizontalCenter
-    spacing: -4
+    spacing: 14
 
     Text {
       anchors.horizontalCenter: parent.horizontalCenter
@@ -134,23 +134,38 @@ DesignBase {
       font.pixelSize: Math.round(lock.height * 0.03)
       font.weight: Font.DemiBold
     }
-    Text {
+    // The time in a glass pill, styled like the password field below.
+    Rectangle {
+      id: timePill
       anchors.horizontalCenter: parent.horizontalCenter
-      text: {
-        var h = lock.now.getHours()
-        h = h % 12 === 0 ? 12 : h % 12
-        var m = lock.now.getMinutes()
-        var sec = lock.now.getSeconds()
-        return h + ":" + (m < 10 ? "0" + m : m) + ":" + (sec < 10 ? "0" + sec : sec) + (lock.now.getHours() < 12 ? " AM" : " PM")
+      width: timeMetrics.advanceWidth + timeText.font.pixelSize * 0.9
+      height: timeText.font.pixelSize * 1.5
+      radius: height / 2
+      color: Qt.rgba(1, 1, 1, 0.22)
+      border.width: 1
+      border.color: Qt.rgba(1, 1, 1, 0.28)
+      TextMetrics {
+        id: timeMetrics
+        font: timeText.font
+        text: "00:00:00 PM"
       }
-      color: lock.ink
-      opacity: 0.92
-      font.family: lock.face
-      font.pixelSize: Math.round(lock.height * 0.13)
-      font.weight: Font.DemiBold
-      font.features: { "tnum": 1 }
-      style: Text.Raised
-      styleColor: Qt.rgba(0, 0, 0, 0.12)
+      Text {
+        id: timeText
+        anchors.centerIn: parent
+        text: {
+          var h = lock.now.getHours()
+          h = h % 12 === 0 ? 12 : h % 12
+          var m = lock.now.getMinutes()
+          var sec = lock.now.getSeconds()
+          return h + ":" + (m < 10 ? "0" + m : m) + ":" + (sec < 10 ? "0" + sec : sec) + (lock.now.getHours() < 12 ? " AM" : " PM")
+        }
+        color: lock.ink
+        opacity: 0.95
+        font.family: lock.face
+        font.pixelSize: Math.round(lock.height * 0.1)
+        font.weight: Font.DemiBold
+        font.features: { "tnum": 1 }
+      }
     }
   }
 
