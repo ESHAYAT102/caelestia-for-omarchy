@@ -123,7 +123,7 @@ DesignBase {
     anchors.top: parent.top
     anchors.topMargin: Math.round(parent.height * 0.1)
     anchors.horizontalCenter: parent.horizontalCenter
-    spacing: -4
+    spacing: 14
 
     Text {
       anchors.horizontalCenter: parent.horizontalCenter
@@ -134,46 +134,37 @@ DesignBase {
       font.pixelSize: Math.round(lock.height * 0.03)
       font.weight: Font.DemiBold
     }
-    // The time as glass itself: the digits are filled like the password field
-    // (translucent white) with a hairline light edge, so the wallpaper shows
-    // through them (macos-glass/glass.frag).
-    Item {
-      id: glassClock
+    // The time in a glass pill, styled like the password field below.
+    Rectangle {
+      id: timePill
       anchors.horizontalCenter: parent.horizontalCenter
-      width: timeLabel.implicitWidth
-      height: timeLabel.implicitHeight
-      readonly property real pad: Math.round(lock.height * 0.03)
-      Item {
-        id: maskItem
-        anchors.fill: parent
-        anchors.margins: -glassClock.pad
-        Text {
-          id: timeLabel
-          anchors.centerIn: parent
-          text: {
-            var h = lock.now.getHours()
-            h = h % 12 === 0 ? 12 : h % 12
-            var m = lock.now.getMinutes()
-            var sec = lock.now.getSeconds()
-            return h + ":" + (m < 10 ? "0" + m : m) + ":" + (sec < 10 ? "0" + sec : sec) + (lock.now.getHours() < 12 ? " AM" : " PM")
-          }
-          color: "white"
-          font.family: lock.face
-          font.pixelSize: Math.round(lock.height * 0.13)
-          font.weight: Font.DemiBold
-          font.features: { "tnum": 1 }
-        }
+      width: timeMetrics.advanceWidth + timeText.font.pixelSize * 0.9
+      height: timeText.font.pixelSize * 1.5
+      radius: height / 2
+      color: Qt.rgba(1, 1, 1, 0.22)
+      border.width: 1
+      border.color: Qt.rgba(1, 1, 1, 0.28)
+      TextMetrics {
+        id: timeMetrics
+        font: timeText.font
+        text: "00:00:00 PM"
       }
-      ShaderEffectSource { id: maskSrc; sourceItem: maskItem; hideSource: true; live: true; visible: false }
-      ShaderEffect {
-        anchors.fill: parent
-        anchors.margins: -glassClock.pad
-        property var mask: maskSrc
-        property vector2d size: Qt.vector2d(width, height)
-        property real fill: 0.22
-        property real rim: 0.5
-        property real soft: Math.max(2, lock.height * 0.004)
-        fragmentShader: Qt.resolvedUrl("macos-glass/glass.frag.qsb")
+      Text {
+        id: timeText
+        anchors.centerIn: parent
+        text: {
+          var h = lock.now.getHours()
+          h = h % 12 === 0 ? 12 : h % 12
+          var m = lock.now.getMinutes()
+          var sec = lock.now.getSeconds()
+          return h + ":" + (m < 10 ? "0" + m : m) + ":" + (sec < 10 ? "0" + sec : sec) + (lock.now.getHours() < 12 ? " AM" : " PM")
+        }
+        color: lock.ink
+        opacity: 0.95
+        font.family: lock.face
+        font.pixelSize: Math.round(lock.height * 0.1)
+        font.weight: Font.DemiBold
+        font.features: { "tnum": 1 }
       }
     }
   }
