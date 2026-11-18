@@ -135,7 +135,7 @@ DesignBase {
       font.weight: Font.DemiBold
     }
     // The time as glass itself: the digits are filled like the password field
-    // (translucent white) with no outline, plain frosted glass, so the blurred wallpaper shows
+    // (translucent white) with a hairline light edge, so the wallpaper shows
     // through them (macos-glass/glass.frag).
     Item {
       id: glassClock
@@ -170,8 +170,8 @@ DesignBase {
         anchors.margins: -glassClock.pad
         property var mask: maskSrc
         property vector2d size: Qt.vector2d(width, height)
-        property real fill: 0.26
-        property real rim: 0.0
+        property real fill: 0.22
+        property real rim: 0.5
         property real soft: Math.max(2, lock.height * 0.004)
         fragmentShader: Qt.resolvedUrl("macos-glass/glass.frag.qsb")
       }
