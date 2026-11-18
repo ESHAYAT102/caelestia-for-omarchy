@@ -20,7 +20,7 @@ DesignBase {
   readonly property color ink: "#ffffff"
   // Closest thing to San Francisco that is installed.
   readonly property string face: {
-    var want = ["SF Pro Display", "SF Pro Text", "Inter", "Helvetica Neue", "Noto Sans", "Roboto", "Cantarell"]
+    var want = ["SF Pro Display", "SF Pro Text", "Inter Display", "Inter", "Helvetica Neue", "Noto Sans", "Roboto", "Cantarell"]
     var have = Qt.fontFamilies()
     for (var i = 0; i < want.length; i++) if (have.indexOf(want[i]) !== -1) return want[i]
     return lock.displayFont
