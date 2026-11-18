@@ -26,14 +26,6 @@ DesignBase {
     return lock.displayFont
   }
 
-  // The clock is set in a serif, like macOS Tahoe's lock screen (New York).
-  readonly property string serifFace: {
-    var want = ["New York", "Newsreader", "Noto Serif Display", "Noto Serif"]
-    var have = Qt.fontFamilies()
-    for (var i = 0; i < want.length; i++) if (have.indexOf(want[i]) !== -1) return want[i]
-    return lock.face
-  }
-
   // ----- Wallpaper -----
   // Everything behind the clock; the liquid glass clock refracts this.
   Item {
@@ -149,12 +141,12 @@ DesignBase {
 
     Text {
       anchors.horizontalCenter: parent.horizontalCenter
-      text: Qt.formatDate(lock.now, "ddd MMM d")
-      color: "#d9ecff"
-      opacity: 0.9
-      font.family: lock.serifFace
-      font.pixelSize: Math.round(lock.height * 0.034)
-      font.weight: Font.Bold
+      text: Qt.formatDate(lock.now, "dddd, MMMM d")
+      color: lock.ink
+      opacity: 0.88
+      font.family: lock.face
+      font.pixelSize: Math.round(lock.height * 0.03)
+      font.weight: Font.DemiBold
     }
     // The time, as liquid glass: the blurred wallpaper is refracted through
     // the digits (lens-like at the edges, a little colour dispersion), with a
@@ -188,12 +180,13 @@ DesignBase {
             h = h % 12 === 0 ? 12 : h % 12
             var m = lock.now.getMinutes()
             var sec = lock.now.getSeconds()
-            return h + ":" + (m < 10 ? "0" + m : m)
+            return h + ":" + (m < 10 ? "0" + m : m) + ":" + (sec < 10 ? "0" + sec : sec) + (lock.now.getHours() < 12 ? " AM" : " PM")
           }
           color: "white"
-          font.family: lock.serifFace
-          font.pixelSize: Math.round(lock.height * 0.15)
+          font.family: lock.face
+          font.pixelSize: Math.round(lock.height * 0.13)
           font.weight: Font.Bold
+          font.features: { "tnum": 1 }
         }
       }
       ShaderEffectSource { id: maskSrc; sourceItem: maskItem; hideSource: true; live: true; visible: false }
@@ -204,9 +197,9 @@ DesignBase {
         property var mask: maskSrc
         property var backdrop: backdropSrc
         property vector2d size: Qt.vector2d(width, height)
-        property real refract_px: lock.height * 0.007
-        property real rim: 0.16
-        property real tint: 0.42
+        property real refract_px: lock.height * 0.017
+        property real rim: 1.0
+        property real tint: 0.13
         property vector2d origin: glassClock.origin
         property vector2d stage: Qt.vector2d(lock.width, lock.height)
         property real soft: lock.height * 0.0055

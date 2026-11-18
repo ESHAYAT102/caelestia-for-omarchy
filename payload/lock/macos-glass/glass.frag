@@ -47,7 +47,7 @@ void main() {
 
     // Soft shadow under the glass.
     float sh = height(uv - vec2(0.0, 7.0 * px.y), px);
-    float shadow = sh * (1.0 - a) * 0.05;
+    float shadow = sh * (1.0 - a) * 0.22;
 
     // Refraction: the backdrop is pulled inward at the rim (a lens), with a
     // little dispersion between the colour channels.
@@ -60,10 +60,8 @@ void main() {
     // Glass body: slightly lifted and milky, darker toward the lower rim.
     vec3 lightDir = normalize(vec3(-0.55, -0.75, 0.45));
     float facing = dot(normalize(n.xy + vec2(1e-5)), normalize(lightDir.xy));
-    col = mix(col, vec3(1.0), tint);
-    float lum = dot(col, vec3(0.299, 0.587, 0.114));
-    col = mix(vec3(lum), col, 1.25); // keep the backdrop colour from going grey
-    col *= 1.0 - 0.03 * edge * clamp(-facing, 0.0, 1.0);
+    col = col * (1.0 + 0.10) + tint;
+    col *= 1.0 - 0.16 * edge * clamp(-facing, 0.0, 1.0);
 
     // Rim: a bright line all around, strongest on the lit (top left) and the
     // opposite (bottom right) edges, as on Apple's glass.
@@ -73,7 +71,7 @@ void main() {
     col += vec3(1.0) * rimAmt * rim;
     // Specular glint on the lit edge.
     float spec = pow(max(dot(n, normalize(lightDir + vec3(0.0, 0.0, 1.0))), 0.0), 40.0);
-    col += vec3(1.0) * spec * 0.12 * edge;
+    col += vec3(1.0) * spec * 0.5 * edge;
 
     vec4 glass = vec4(clamp(col, 0.0, 1.0), 1.0) * a;
     vec4 outside = vec4(0.0, 0.0, 0.0, shadow) * (1.0 - a);
