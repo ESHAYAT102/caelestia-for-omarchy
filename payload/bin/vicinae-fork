@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# The bflycomputer vicinae fork (built into ~/.local/opt/vicinae-fork), run beside the
+# system vicinae. The two would share one server socket, config and database, so
+# this gives the fork its own: a runtime dir that links everything from the real
+# one except vicinae's socket folder, and its own XDG config/data/state/cache.
+#   vicinae-fork server      start it        vicinae-fork toggle     open/close it
+set -euo pipefail
+REAL="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+FORK_RT="$REAL/vicinae-fork-rt"
+HOME_FORK="$HOME/.local/share/vicinae-fork-home"
+
+mkdir -p "$FORK_RT" "$HOME_FORK"/{config,data,state,cache}
+for entry in "$REAL"/* "$REAL"/.[!.]*; do
+  name=$(basename "$entry")
+  [[ $name == vicinae || $name == vicinae-fork-rt ]] && continue
+  [[ -e $FORK_RT/$name || -L $FORK_RT/$name ]] || ln -s "$entry" "$FORK_RT/$name" 2>/dev/null || true
+done
+# First run: start from the system vicinae's settings.
+if [[ ! -e $HOME_FORK/config/vicinae && -d $HOME/.config/vicinae ]]; then
+  cp -r "$HOME/.config/vicinae" "$HOME_FORK/config/vicinae"
+fi
+
+export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$REAL/bus}"
+export XDG_RUNTIME_DIR="$FORK_RT"
+export XDG_CONFIG_HOME="$HOME_FORK/config"
+export XDG_DATA_HOME="$HOME_FORK/data"
+export XDG_STATE_HOME="$HOME_FORK/state"
+export XDG_CACHE_HOME="$HOME_FORK/cache"
+exec "$HOME/.local/opt/vicinae-fork/bin/vicinae" "$@"
