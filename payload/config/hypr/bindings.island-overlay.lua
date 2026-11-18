@@ -39,7 +39,3 @@ o.bind("SUPER + U", "Update Omarchy", "omarchy-launch-floating-terminal-with-pre
 -- SUPER + CTRL + T shows the Tailscale devices in the island.
 hl.unbind("SUPER + CTRL + T")
 o.bind("SUPER + CTRL + T", "Tailscale devices", "omarchy-shell guilhermerisu.island show tailscale")
-
--- SUPER + ALT + SPACE opens the vicinae fork (vicinae-fork) in place of the island app launcher.
-hl.unbind("SUPER + ALT + SPACE")
-o.bind("SUPER + ALT + SPACE", "Vicinae (fork)", "vicinae-fork toggle")
