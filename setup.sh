@@ -205,6 +205,11 @@ install_payload "$ROOT/payload/island/audio/AudioAddon.qml" "$PREFIX/island/audi
 install_payload "$ROOT/payload/island/audio/AudioView.qml" "$PREFIX/island/audio/AudioView.qml"
 install_payload "$ROOT/payload/island/voxtype/VoxtypeAddon.qml" "$PREFIX/island/voxtype/VoxtypeAddon.qml"
 install_payload "$ROOT/payload/island/voxtype/VoxtypePill.qml" "$PREFIX/island/voxtype/VoxtypePill.qml"
+mkdir -p "$HOME/.config/omarchy/plugins/esh.desktop-widgets"
+install_payload "$ROOT/payload/plugins/esh.desktop-widgets/manifest.json" "$HOME/.config/omarchy/plugins/esh.desktop-widgets/manifest.json"
+install_payload "$ROOT/payload/plugins/esh.desktop-widgets/Service.qml" "$HOME/.config/omarchy/plugins/esh.desktop-widgets/Service.qml"
+install_payload "$ROOT/payload/plugins/esh.desktop-widgets/Tile.qml" "$HOME/.config/omarchy/plugins/esh.desktop-widgets/Tile.qml"
+install_payload "$ROOT/payload/plugins/esh.desktop-widgets/UsageBody.qml" "$HOME/.config/omarchy/plugins/esh.desktop-widgets/UsageBody.qml"
 install_payload "$ROOT/payload/island/updates/UpdatesAddon.qml" "$PREFIX/island/updates/UpdatesAddon.qml"
 # Island carries local patches, so its git updater can only fail on it. Hiding
 # .git makes omarchy-plugin-update and the update scanners treat it as unmanaged.
