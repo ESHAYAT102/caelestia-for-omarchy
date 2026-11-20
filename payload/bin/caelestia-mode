@@ -161,7 +161,7 @@ park_island_bindings() {
 }
 
 # Island's own notification daemon plugin only belongs to island mode.
-DROP_ISLAND_NOTIFS='.plugins = ((.plugins // []) | map(select(.id != "guilhermerisu.notifications" and .id != "esh.desktop-widgets")))'
+DROP_ISLAND_NOTIFS='.plugins = ((.plugins // []) | map(select(.id != "guilhermerisu.notifications")))'
 
 # The macOS-style lock screen belongs to island mode. It is a design for the
 # lock-designs plugin; the design that was selected before is put back when
@@ -352,7 +352,7 @@ case "$mode" in
       | .idle.screensaver = 150
       | .idle.lock = 300
       | .disabledPlugins = ((((.disabledPlugins // []) + ["omarchy.osd", "esh.osd", "omarchy.notifications", "esh.notification-center", "esh.voxtype-hud"])) | unique)
-      | .plugins = (((.plugins // []) | map(select(.id != "guilhermerisu.notifications" and .id != "esh.desktop-widgets"))) + [{"id": "guilhermerisu.notifications"}, {"id": "esh.desktop-widgets"}])
+      | .plugins = (((.plugins // []) | map(select(.id != "guilhermerisu.notifications"))) + [{"id": "guilhermerisu.notifications"}])
     '
 
     omarchy restart shell >/dev/null
