@@ -44,19 +44,7 @@ Addon {
         updatesAddon.rows = list
         updatesAddon.count = list.length
         updatesAddon.checked = true
-        if (list.length === 0) updatesAddon.notified = 0
-        else if (list.length > updatesAddon.notified) {
-          updatesAddon.notified = list.length
-          // gdbus rather than notify-send: libnotify's is broken here.
-          notifier.command = ["gdbus", "call", "--session", "--dest", "org.freedesktop.Notifications",
-            "--object-path", "/org/freedesktop/Notifications", "--method", "org.freedesktop.Notifications.Notify",
-            "Updates", "0", "software-update-available",
-            list.length + (list.length === 1 ? " update" : " updates") + " available",
-            "Press the update button in the Control Center.", "[]", "{}", "8000"]
-          notifier.running = true
-        }
       }
     }
   }
-  Process { id: notifier }
 }
