@@ -8,7 +8,7 @@ import ".."
 // storage` (SUPER + Z). Installed into Island's addons/storage by caelestia-mode island.
 Addon {
   id: storageAddon
-  views: [{ name: "storage", width: 900, padding: 12, component: storageView }]
+  views: [{ name: "storage", width: 666, padding: 12, component: storageView }]
 
   StorageModel {
     id: storageModel

@@ -8,7 +8,7 @@ Item {
   required property var model
   property bool active: false
 
-  readonly property real cardScale: 0.75
+  readonly property real cardScale: 0.55
   readonly property int surfacePadding: 12
   readonly property int surfaceWidth: Math.round(1168 * cardScale) + 2 * surfacePadding
   readonly property int surfaceRadius: Math.round(34 * cardScale) + surfacePadding
