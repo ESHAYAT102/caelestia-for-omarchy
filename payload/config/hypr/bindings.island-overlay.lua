@@ -27,6 +27,9 @@ o.bind("XF86Display", "Show/hide Island",
   "omarchy-shell guilhermerisu.island toggleAutoHide")
 hl.unbind("SUPER + CTRL + A")
 o.bind("SUPER + CTRL + A", "Audio", "omarchy-shell guilhermerisu.island show audio")
+-- SUPER + CTRL + SHIFT + S grows the notch into the storage card.
+hl.unbind("SUPER + CTRL + SHIFT + S")
+o.bind("SUPER + CTRL + SHIFT + S", "Storage", "omarchy-shell guilhermerisu.island show storage")
 -- Omanote's SUPER + Z isn't wanted with the island.
 hl.unbind("SUPER + Z")
 

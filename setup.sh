@@ -206,12 +206,13 @@ install_payload "$ROOT/payload/island/audio/AudioView.qml" "$PREFIX/island/audio
 install_payload "$ROOT/payload/island/voxtype/VoxtypeAddon.qml" "$PREFIX/island/voxtype/VoxtypeAddon.qml"
 install_payload "$ROOT/payload/island/voxtype/VoxtypePill.qml" "$PREFIX/island/voxtype/VoxtypePill.qml"
 install_payload "$ROOT/payload/island/updates/UpdatesAddon.qml" "$PREFIX/island/updates/UpdatesAddon.qml"
-# Island carries local patches, so its git updater can only fail on it. Hiding
-# .git makes omarchy-plugin-update and the update scanners treat it as unmanaged.
-ISLAND_DIR="$HOME/.config/omarchy/plugins/guilhermerisu.island"
-if [[ -d $ISLAND_DIR/.git && ! -e $ISLAND_DIR/.git.disabled ]]; then
-  mv "$ISLAND_DIR/.git" "$ISLAND_DIR/.git.disabled"
-fi
+# Storage card (SUPER + CTRL + SHIFT + S): the notch grows into a dithered storage bar, drawn by a GPU shader
+# (Dither/). Every file of the addon, including the compiled .qsb shaders, is installed as it is.
+while IFS= read -r f; do
+  rel=${f#"$ROOT/payload/island/storage/"}
+  mode=644; [[ $rel == *.sh ]] && mode=755
+  install_payload "$f" "$PREFIX/island/storage/$rel" "$mode"
+done < <(find "$ROOT/payload/island/storage" -type f)
 if [[ $(cat "$STATE/mode" 2>/dev/null || true) == omarchy ]]; then
   cp -a "$STATE/bindings.omarchy.lua" "$HOME/.config/hypr/bindings.lua"
 elif [[ $(cat "$STATE/mode" 2>/dev/null || true) == island ]]; then

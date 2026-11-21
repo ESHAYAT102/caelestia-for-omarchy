@@ -280,6 +280,28 @@ if os.path.isdir(audio_src) and os.path.isfile(addons_qml):
     else:
       print("patch-island: Addons.qml marker not found; audio view not registered", file=sys.stderr)
 
+# --- storage card (SUPER + CTRL + SHIFT + S) ----------------------------------------------
+# An addon whose view the notch grows into: a dithered storage bar drawn by a GPU shader (storage/Dither),
+# measured in the background; nothing is deleted.
+storage_src = os.path.join(src, "storage")
+if os.path.isdir(storage_src) and os.path.isfile(addons_qml):
+  dest = os.path.join(plugin, "addons/storage")
+  shutil.rmtree(dest, ignore_errors=True)
+  shutil.copytree(storage_src, dest)
+  s = read(addons_qml)
+  if 'id: "storage"' not in s:
+    entry = (
+      '    { id: "storage", name: "Storage", icon: "\\U000f02ca", color: "#f97316", default: true, source: "storage/StorageAddon.qml",\n'
+      '      description: "What takes up this disk, as a dithered bar with a cleanup suggestion (show storage)",\n'
+      '      options: [\n'
+      '        { key: "demo", label: "Reference data", detail: "Show the reference design\\\'s numbers instead of this machine\\\'s", type: "switch", default: false }\n'
+      '      ] },\n')
+    marker = "    // Before the timer, so a call holds the island over a countdown.\n"
+    if marker in s:
+      write(addons_qml, s.replace(marker, entry + marker, 1))
+    else:
+      print("patch-island: Addons.qml marker not found; storage card not registered", file=sys.stderr)
+
 # --- voxtype dictation pill -----------------------------------------------------
 voxtype_src = os.path.join(src, "voxtype")
 if os.path.isdir(voxtype_src) and os.path.isfile(addons_qml):
