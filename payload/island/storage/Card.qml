@@ -26,6 +26,10 @@ Item {
   readonly property real k: s * dpr
   readonly property bool still: demoT >= 0
   readonly property var dset: mode === "demo" || !model ? L.DEMO : model.dataset
+  // what has already been cleared this round (the Trash goes first, then the caches)
+  property bool cacheDone: false
+  property bool trashDone: false
+  property string lastKind: ""
 
   width: L.CARD_W * s
   height: L.CARD_H * s
@@ -61,8 +65,8 @@ Item {
   function settled() { return stage === "idle1" || stage === "idle2" || stage === "done" }
   function afterScanStage() {
     if (mode === "demo") return "idle1"
+    if (dset.trashFreed > 0.05) return "idle2"      // the Trash is offered first
     if (dset.cacheFreed > 0.05) return "idle1"
-    if (dset.trashFreed > 0.05) return "idle2"
     return "done"
   }
   onActiveChanged: if (active) { if (!still) startScan() }
@@ -113,11 +117,11 @@ Item {
       tNow = 11.85 + stageE
       if (tNow >= 14.9) {
         if (rescanAfterClear) { rescanAfterClear = false; startScan(true) }
-        else { var n2 = (dset.trashFreed > 0.05 || mode === "demo") ? "idle2" : "done"; setStage(n2); tNow = n2 === "idle2" ? 14.9 : 17.6 }
+        else { cacheDone = true; lastKind = "caches"; var n2 = (mode === "demo") ? "idle2" : "done"; setStage(n2); tNow = n2 === "idle2" ? 14.9 : 17.6 }
       }
     } else if (stage === "trash") {
       tNow = 14.95 + stageE
-      if (tNow >= 17.55) { if (rescanAfterClear) { rescanAfterClear = false; startScan(true) } else { setStage("done"); tNow = 17.6 } }
+      if (tNow >= 17.55) { if (rescanAfterClear) { rescanAfterClear = false; startScan(true) } else { trashDone = true; lastKind = "trash"; var n3 = (mode !== "demo" && dset.cacheFreed > 0.05) ? "idle1" : "done"; setStage(n3); tNow = n3 === "idle1" ? 8 : 17.6 } }
     } else if (stage === "idle1") tNow = 8
     else if (stage === "idle2") tNow = 14.9
     else if (stage === "done") tNow = 17.6
@@ -144,15 +148,16 @@ Item {
     }
     var T = still ? demoT : tNow
     var hover = still ? L.hoverW(T) : hoverW
-    var st1 = L.stateAt(T, dset, scanArg, hover, still ? 0 : clk)
-    var v1 = L.view(st1, dset, live)
+    var DF = Object.assign({}, dset, still ? { cacheDone: T >= 14.9, trashDone: T >= 17.55 } : { cacheDone: cacheDone, trashDone: trashDone, lastKind: lastKind, noClear: stage === "idle2" && !cacheDone && mode !== "demo" })
+    var st1 = L.stateAt(T, DF, scanArg, hover, still ? 0 : clk)
+    var v1 = L.view(st1, DF, live)
     st = st1; v = v1
-    var sh = L.shaderState(st1, dset)
+    var sh = L.shaderState(st1, DF)
     segs = sh.segs
     bar.segs = sh.segs; bar.dim = sh.dim; bar.headKind = sh.headKind; bar.headX = sh.headX
     bar.time = still ? demoT : shimmerT
     bar.headAmt = sh.headAmt; bar.fillW = sh.fillW; bar.dotMul = sh.dotMul
-    var ps = L.particleState(T, dset, sh.segs)
+    var ps = L.particleState(T, DF, sh.segs)
     if (ps) { parts.kind = ps.kind; parts.t0 = ps.t0; parts.t1 = ps.t1; parts.xStart = ps.segment.x1; parts.categoryWidth = ps.segment.w; parts.time = T }
     else parts.kind = 0
     if (!still) {

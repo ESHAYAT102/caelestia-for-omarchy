@@ -128,25 +128,33 @@ function hoverW(T) {
 function stateAt(T, D, scan, hover, clk) {
   T = ((T % LOOP) + LOOP) % LOOP
   var st = { T: T, vals: D.sizes.slice(), phase: "idle" }
-  var S = D.used
   var fCache = D.cacheFreed, fTrash = D.trashFreed
+  var cd = !!D.cacheDone, td = !!D.trashDone
+  // what is already gone (the Trash goes first, then the caches; the reference video does it the other way round)
+  if (cd) st.vals[7] -= fCache
+  if (td) st.vals[8] -= fTrash
+  var S = D.used - (cd ? fCache : 0) - (td ? fTrash : 0)
+  var base = S
   if (T < 4.75) {
     st.phase = "scan"
     if (scan) { st.vals = scan.vals.slice(); S = 0; for (var q = 0; q < 9; q++) S += st.vals[q] }
     else { S = pw(SCAN_S, T); st.vals = scanValues(S) }
   }
-  if (T >= 11.9) {
+  if (T >= 11.9 && T < 14.95 && !D.noClear) {
     st.phase = "clear"
-    var fc = fCache > 0 ? clamp((357.8 - pw(CLEAR_S, T)) / 45.6) : 1
-    S = D.used - fCache * fc
-    st.vals[7] = D.sizes[7] - fCache * fc
+    if (!cd) {
+      var fc = fCache > 0 ? clamp((357.8 - pw(CLEAR_S, T)) / 45.6) : 1
+      S = base - fCache * fc
+      st.vals[7] = D.sizes[7] - fCache * fc
+    }
   }
   if (T >= 14.95) {
     st.phase = "trash"
-    var ft = fTrash > 0 ? clamp((312.2 - pw(TRASH_S, T)) / 31.4) : 1
-    S = D.used - fCache - fTrash * ft
-    st.vals[7] = D.sizes[7] - fCache
-    st.vals[8] = Math.max(0, D.sizes[8] - fTrash * ft)
+    if (!td) {
+      var ft = fTrash > 0 ? clamp((312.2 - pw(TRASH_S, T)) / 31.4) : 1
+      S = base - fTrash * ft
+      st.vals[8] = Math.max(0, D.sizes[8] - fTrash * ft)
+    }
   }
   st.S = S
   st.hover = hover; st.clk = clk
@@ -197,7 +205,7 @@ function view(st, D, live, cats, ctxs) {
   var idleO = 0
   if (T >= 4.85 && T < 5.35) idleO = 0.55 * sstep((T - 4.85) / 0.15) * (1 - sstep((T - 5.1) / 0.2))
   if (T >= 10.4 && T < 11.45) idleO = sstep((T - 10.4) / 0.15) * (1 - sstep((T - 11.2) / 0.2))
-  if (live.on) idleO = live.stage === "idle1" ? (1 - Math.min(1, live.dim)) : 0
+  if (live.on) idleO = ((live.stage === "idle1" || live.stage === "idle2" || live.stage === "done") && !((D.lastKind === "trash" || D.lastKind === "caches") || (D.cacheDone && live.stage === "idle2"))) ? (1 - Math.min(1, live.dim)) : 0
   v.idleO = idleO
 
   var scanO = 0, label = "Calculating", path = ""
@@ -220,13 +228,16 @@ function view(st, D, live, cats, ctxs) {
   v.scanO = scanO; v.scanLabel = label; v.scanPath = path
 
   var fo = 0, fa = "", fb = ""
-  var availNow = D.total - D.used
+  var dn = (D.cacheDone ? D.cacheFreed : 0) + (D.trashDone ? D.trashFreed : 0)
+  var availNow = D.total - D.used + dn
   if (T >= 14.45 && T < 14.95) { fo = sstep((T - 14.45) / 0.2) * (1 - sstep((T - 14.85) / 0.1)); fa = "Freed " + D.cacheFreed.toFixed(1) + " GB."; fb = (availNow + D.cacheFreed).toFixed(1) + " GB available" }
   else if (T >= 17.45) { fo = sstep((T - 17.45) / 0.12); fa = "Freed " + D.trashFreed.toFixed(1) + " GB."; fb = (availNow + D.cacheFreed + D.trashFreed).toFixed(1) + " GB available" }
   if (live.on) {
     var free = 1 - Math.min(1, live.dim)
-    if (live.stage === "idle2") { fo = free; fa = "Freed " + D.cacheFreed.toFixed(1) + " GB."; fb = (availNow + D.cacheFreed).toFixed(1) + " GB available" }
-    else if (live.stage === "done") { fo = free; fa = "Freed " + D.trashFreed.toFixed(1) + " GB."; fb = (availNow + D.cacheFreed + D.trashFreed).toFixed(1) + " GB available" }
+    var kind = D.lastKind
+    var freedNow = (live.stage === "idle1" || live.stage === "idle2" || live.stage === "done") && (kind === "trash" || kind === "caches" || (D.cacheDone && live.stage === "idle2"))
+    if (live.stage === "idle2" && D.cacheDone) kind = "caches"
+    if (freedNow) { var amt = kind === "trash" ? D.trashFreed : D.cacheFreed; fo = free; fa = "Freed " + amt.toFixed(1) + " GB."; fb = availNow.toFixed(1) + " GB available" }
     else fo = 0
   }
   v.freedO = fo; v.freedA = fa; v.freedB = fb
@@ -273,9 +284,9 @@ function shaderState(st, D) {
 }
 // Where the drain's dust is (bar design units), or null while nothing drains.
 function particleState(T, D, segs) {
-  if (T >= 15.0 && T < 18.4 && D.trashFreed > 0.05 && segs[8].w > 0.6)
+  if (T >= 15.0 && T < 18.4 && D.trashFreed > 0.05 && !D.trashDone && segs[8].w > 0.6)
     return { kind: 2, t0: 15.0, t1: 17.3, segment: segs[8] }
-  if (T >= 11.9 && T < 15.4 && D.cacheFreed > 0.05 && segs[7].w > 0.6)
+  if (T >= 11.9 && T < 15.4 && D.cacheFreed > 0.05 && !D.cacheDone && !D.noClear && segs[7].w > 0.6)
     return { kind: 1, t0: 11.9, t1: 14.3, segment: segs[7] }
   return null
 }
