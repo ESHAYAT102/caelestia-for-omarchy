@@ -60,7 +60,7 @@ Item {
     displayedShares = [0, 0, 0, 0, 0, 0, 0, 0, 0]; reveal = 0
     tNow = mode === "demo" ? 0.6 : 0.62
     setStage("scan")
-    if (model && mode === "real") model.rescan(!!force)
+    if (model && mode === "real") { model.flushDeleted(); model.rescan(!!force) }
   }
   function settled() { return stage === "idle1" || stage === "idle2" || stage === "done" }
   function afterScanStage() {
@@ -74,11 +74,11 @@ Item {
   onDemoTChanged: if (still) tick(0)
 
   // The card already shows the result (the bar drains, the freed amount is shown), so nothing is measured
-  // again here; the measurement is only marked stale, and the next time the card opens it scans afresh.
+  // again here; the model folds the deletion into its kept numbers when the card next starts.
   Connections {
     target: root.model
     ignoreUnknownSignals: true
-    function onDeleted(kind) { if (root.model) root.model.scannedAt = 0 }
+    function onDeleted(kind) { if (root.model) root.model.pendingDeleted = root.model.pendingDeleted.concat([kind]) }
   }
 
   function advance(dt) {

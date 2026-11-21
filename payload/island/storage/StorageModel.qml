@@ -85,6 +85,21 @@ Item {
   }
 
   // ---- scanning ----
+  // What a real deletion removed, applied to the kept measurement the next time the card starts (not while
+  // its animation is still showing the old numbers), so reopening shows the new sizes without measuring again.
+  property var pendingDeleted: []
+  function flushDeleted() {
+    if (!pendingDeleted.length || !hasData) { pendingDeleted = []; return }
+    var f = finalSizes.slice(), freed = 0
+    for (var i = 0; i < pendingDeleted.length; i++) {
+      if (pendingDeleted[i] === "trash") { freed += f[8]; f[8] = 0 }
+      else if (pendingDeleted[i] === "caches") { var left = f[7] * cacheLeftover; freed += f[7] - left; f[7] = left }
+    }
+    usedBytes = Math.max(0, usedBytes - freed * 1e9)
+    finalSizes = f
+    pendingDeleted = []
+  }
+
   function rescan(force) {
     if (demo) return
     if (scanning) return
