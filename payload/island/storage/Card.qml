@@ -74,7 +74,9 @@ Item {
   Connections {
     target: root.model
     ignoreUnknownSignals: true
-    function onDeleted(kind) { if (kind !== "caches") return; if (root.stage === "clear") root.rescanAfterClear = true; else root.startScan(true) }
+    function onDeleted(kind) {
+      if (root.stage === "clear" || root.stage === "trash") root.rescanAfterClear = true; else root.startScan(true)
+    }
   }
 
   function advance(dt) {
@@ -115,7 +117,7 @@ Item {
       }
     } else if (stage === "trash") {
       tNow = 14.95 + stageE
-      if (tNow >= 17.55) { setStage("done"); tNow = 17.6 }
+      if (tNow >= 17.55) { if (rescanAfterClear) { rescanAfterClear = false; startScan(true) } else { setStage("done"); tNow = 17.6 } }
     } else if (stage === "idle1") tNow = 8
     else if (stage === "idle2") tNow = 14.9
     else if (stage === "done") tNow = 17.6

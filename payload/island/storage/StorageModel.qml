@@ -6,8 +6,7 @@ import Quickshell.Io
 // df, du, pacman, find), so the UI never waits on it. Everything here is read-only.
 //
 // Clearing caches and emptying the Trash only play their animation with the real numbers:
-// "Clear caches" really clears ~/.cache (`deleteCaches`). "Empty Trash" is still animation only
-// until `deleteTrash` is turned on.
+// "Clear caches" really clears ~/.cache (`deleteCaches`); "Empty Trash" really empties the Trash (`deleteTrash`).
 Item {
   id: model
 
@@ -17,7 +16,7 @@ Item {
   // ===== DELETE SWITCH =====================================================================
   // false: "Clear caches" / "Empty Trash" are animation only. Flip to true to really delete.
   readonly property bool deleteCaches: true    // really empties ~/.cache
-  readonly property bool deleteTrash: false     // still a stub
+  readonly property bool deleteTrash: true     // really empties the Trash
   // =========================================================================================
 
   readonly property string scriptPath: decodeURIComponent(String(Qt.resolvedUrl("storage-scan.sh")).replace("file://", ""))
@@ -150,7 +149,7 @@ Item {
     runDelete("caches")
   }
   function emptyTrash() {
-    console.log("storage: Empty Trash (" + (deleteTrash ? "REAL" : "stubbed: nothing deleted") + ")")
+    console.log("storage: Empty Trash (" + (deleteTrash ? "REAL: emptying the Trash" : "stubbed: nothing deleted") + ")")
     runDelete("trash")
   }
   property string deleting: ""
@@ -160,7 +159,7 @@ Item {
     deleting = kind
     // caches: everything inside ~/.cache (apps rebuild it); the folder itself stays. /var/cache needs root and is left alone.
     if (kind === "caches") deleter.command = ["bash", "-c", 'find "$HOME/.cache" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null; true']
-    else deleter.command = ["bash", "-c", "gio trash --empty"]
+    else deleter.command = ["bash", "-c", 'gio trash --empty 2>/dev/null; find "$HOME/.local/share/Trash/files" "$HOME/.local/share/Trash/info" -mindepth 1 -delete 2>/dev/null; true']
     deleter.running = true
   }
   Process { id: deleter; onExited: { var k = model.deleting; model.deleting = ""; model.deleted(k) } }
