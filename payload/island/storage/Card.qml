@@ -73,14 +73,12 @@ Item {
   Component.onCompleted: { resetHover(); if (still) tick(0); else if (active) startScan() }
   onDemoTChanged: if (still) tick(0)
 
-  // once the caches really are gone, measure again so the card shows what is left
-  property bool rescanAfterClear: false
+  // The card already shows the result (the bar drains, the freed amount is shown), so nothing is measured
+  // again here; the measurement is only marked stale, and the next time the card opens it scans afresh.
   Connections {
     target: root.model
     ignoreUnknownSignals: true
-    function onDeleted(kind) {
-      if (root.stage === "clear" || root.stage === "trash") root.rescanAfterClear = true; else root.startScan(true)
-    }
+    function onDeleted(kind) { if (root.model) root.model.scannedAt = 0 }
   }
 
   function advance(dt) {
@@ -115,13 +113,10 @@ Item {
       if (tNow >= 4.8) { var nx = afterScanStage(); setStage(nx); tNow = nx === "idle1" ? 8 : nx === "idle2" ? 14.9 : 17.6 }
     } else if (stage === "clear") {
       tNow = 11.85 + stageE
-      if (tNow >= 14.9) {
-        if (rescanAfterClear) { rescanAfterClear = false; startScan(true) }
-        else { cacheDone = true; lastKind = "caches"; var n2 = (mode === "demo") ? "idle2" : "done"; setStage(n2); tNow = n2 === "idle2" ? 14.9 : 17.6 }
-      }
+      if (tNow >= 14.9) { cacheDone = true; lastKind = "caches"; var n2 = (mode === "demo") ? "idle2" : "done"; setStage(n2); tNow = n2 === "idle2" ? 14.9 : 17.6 }
     } else if (stage === "trash") {
       tNow = 14.95 + stageE
-      if (tNow >= 17.55) { if (rescanAfterClear) { rescanAfterClear = false; startScan(true) } else { trashDone = true; lastKind = "trash"; var n3 = (mode !== "demo" && dset.cacheFreed > 0.05) ? "idle1" : "done"; setStage(n3); tNow = n3 === "idle1" ? 8 : 17.6 } }
+      if (tNow >= 17.55) { trashDone = true; lastKind = "trash"; var n3 = (mode !== "demo" && dset.cacheFreed > 0.05) ? "idle1" : "done"; setStage(n3); tNow = n3 === "idle1" ? 8 : 17.6 }
     } else if (stage === "idle1") tNow = 8
     else if (stage === "idle2") tNow = 14.9
     else if (stage === "done") tNow = 17.6
