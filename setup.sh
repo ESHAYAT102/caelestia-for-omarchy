@@ -20,7 +20,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PREFIX="$HOME/.local/share/caelestia-shell"
 QSDIR="$PREFIX/qs"
 STATE="$HOME/.local/state/caelestia-mode"
-DOTFILES_REPO="${DOTFILES_REPO:-https://github.com/ESHAYAT102/dotfiles.git}"
+DOTFILES_REPO="${DOTFILES_REPO:-https://gitlab.eshayat.com/eshayat/dotfiles.git}"
 DOTFILES_BRANCH="${DOTFILES_BRANCH:-main}"
 DOTFILES_DIR="$PREFIX/dotfiles-src"
 
