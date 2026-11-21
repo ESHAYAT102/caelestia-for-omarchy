@@ -40,7 +40,7 @@ Item {
   property string hoverRow: ""
   property string hoverBar: ""
   property string hoverBtn: ""
-  property var partial: [0, 0, 0, 0, 0, 0, 0, 0, 0]
+  property var displayedShares: [0, 0, 0, 0, 0, 0, 0, 0, 0]
   property real reveal: 0
   property var st: null
   property var v: null
@@ -53,7 +53,7 @@ Item {
   }
   function setStage(name) { stage = name; stageE = 0 }
   function startScan(force) {
-    partial = [0, 0, 0, 0, 0, 0, 0, 0, 0]; reveal = 0
+    displayedShares = [0, 0, 0, 0, 0, 0, 0, 0, 0]; reveal = 0
     tNow = mode === "demo" ? 0.6 : 0.62
     setStage("scan")
     if (model && mode === "real") model.rescan(!!force)
@@ -89,11 +89,20 @@ Item {
         var p = model ? model.progress : 0
         reveal = Math.max(reveal, Math.min(tl, p))
         tNow = Math.min(0.62 + stageE, 4.05)
-        var tgt = model ? model.partial : []
-        var a = 1 - Math.exp(-dt / 0.12), np = partial.slice()
-        for (var i = 0; i < 9; i++) np[i] += ((tgt[i] || 0) - np[i]) * a
-        partial = np
-        if (model && !model.scanning && reveal >= 0.995) { setStage("settle"); tNow = 4.1 }
+        var finished = model && !model.scanning && reveal >= 0.995
+        var target = finished ? dset.sizes : model ? model.partial : []
+        var shape = L.scanShape(reveal)
+        var next = [], distance = 0
+        for (var i = 0; i < 9; i++) {
+          next[i] = (target[i] || 0) / dset.total * (finished ? 1 : shape[i])
+          distance += Math.abs(next[i] - displayedShares[i])
+        }
+        // Limit the combined movement even when several measurements arrive together.
+        var blend = distance > 0 ? Math.min(1, dt * 0.5 / distance, 1 - Math.exp(-dt / 0.16)) : 1
+        if (distance * L.BW < 0.2) blend = 1
+        for (var j = 0; j < 9; j++) next[j] = displayedShares[j] + (next[j] - displayedShares[j]) * blend
+        displayedShares = next
+        if (finished && blend === 1) { setStage("settle"); tNow = 4.1 }
       }
     } else if (stage === "settle") {
       tNow = 4.1 + stageE
@@ -125,8 +134,8 @@ Item {
       dim += ((key ? 1 : 0) - dim) * (1 - Math.exp(-dt / 0.09))
       live.dim = dim
       if (mode === "real" && stage === "scan") {
-        var shape = L.scanShape(reveal), vals = []
-        for (var j = 0; j < 9; j++) vals.push((partial[j] || 0) * shape[j])
+        var vals = []
+        for (var j = 0; j < 9; j++) vals.push(displayedShares[j] * dset.total)
         scanArg = { vals: vals }
       } else if (mode === "real" && stage === "settle") scanArg = { vals: dset.sizes.slice() }
       if (mode === "real" && model && (stage === "scan" || stage === "settle")) live.scanPath = model.scanning ? model.scanPath : model.pathAt(stage === "settle" ? 1 : reveal)
@@ -141,8 +150,8 @@ Item {
     bar.segs = sh.segs; bar.dim = sh.dim; bar.headKind = sh.headKind; bar.headX = sh.headX
     bar.time = still ? demoT : shimmerT
     bar.headAmt = sh.headAmt; bar.fillW = sh.fillW; bar.dotMul = sh.dotMul
-    var ps = L.particleState(T, dset)
-    if (ps) { parts.kind = ps.kind; parts.t0 = ps.t0; parts.t1 = ps.t1; parts.xStart = ps.xStart; parts.freedPx = ps.freedPx; parts.time = T }
+    var ps = L.particleState(T, dset, sh.segs)
+    if (ps) { parts.kind = ps.kind; parts.t0 = ps.t0; parts.t1 = ps.t1; parts.xStart = ps.segment.x1; parts.categoryWidth = ps.segment.w; parts.time = T }
     else parts.kind = 0
     if (!still) {
       var moving = Math.abs(dim - (settled() && (hoverBtn || hoverBar || hoverRow) ? 1 : 0)) > 0.004
@@ -376,7 +385,7 @@ Item {
     id: parts
     enabled: root.dbgParts
     s: root.s
-    rate: L.P.pRate; alpha: L.P.pAlpha; spread: L.P.pSpread; bias: L.P.pBias
-    x: (L.BAR_X + xStart - leftOfStart) * root.s; y: (L.BAR_Y + boxTop) * root.s
+    rate: L.P.pRate; alpha: L.P.pAlpha
+    x: (L.BAR_X + xStart - categoryWidth) * root.s; y: (L.BAR_Y + boxTop) * root.s
   }
 }

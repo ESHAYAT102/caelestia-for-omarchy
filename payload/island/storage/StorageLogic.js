@@ -272,13 +272,10 @@ function shaderState(st, D) {
            dotMul: Math.min(1, Math.max(0, (breath0 - 0.2) / 0.8)) }
 }
 // Where the drain's dust is (bar design units), or null while nothing drains.
-function particleState(T, D) {
-  var ppg = BW / D.total, up = 0, i
-  var s = D.sizes
-  for (i = 0; i <= 7; i++) up += s[i]
-  if (T >= 11.9 && T < 15.4 && D.cacheFreed > 0.05)
-    return { kind: 1, t0: 11.9, t1: 14.3, xStart: up * ppg, freedPx: D.cacheFreed * ppg }
-  if (T >= 15.0 && T < 18.4 && D.trashFreed > 0.05)
-    return { kind: 2, t0: 15.0, t1: 17.3, xStart: (up + s[8] - D.cacheFreed) * ppg, freedPx: D.trashFreed * ppg }
+function particleState(T, D, segs) {
+  if (T >= 15.0 && T < 18.4 && D.trashFreed > 0.05 && segs[8].w > 0.6)
+    return { kind: 2, t0: 15.0, t1: 17.3, segment: segs[8] }
+  if (T >= 11.9 && T < 15.4 && D.cacheFreed > 0.05 && segs[7].w > 0.6)
+    return { kind: 1, t0: 11.9, t1: 14.3, segment: segs[7] }
   return null
 }
