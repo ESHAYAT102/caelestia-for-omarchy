@@ -280,7 +280,7 @@ if os.path.isdir(audio_src) and os.path.isfile(addons_qml):
     else:
       print("patch-island: Addons.qml marker not found; audio view not registered", file=sys.stderr)
 
-# --- storage card (SUPER + CTRL + SHIFT + S) ----------------------------------------------
+# --- storage card (SUPER + Z) ----------------------------------------------
 # An addon whose view the notch grows into: a dithered storage bar drawn by a GPU shader (storage/Dither),
 # measured in the background; nothing is deleted.
 storage_src = os.path.join(src, "storage")

@@ -5,7 +5,7 @@ import ".."
 // The storage card: what takes up this machine's disk, as a dithered bar, a legend and a
 // cleanup suggestion; the notch morphs into it. Measured in the background with du/df/pacman
 // (see StorageModel); nothing is deleted. Opened with `omarchy-shell guilhermerisu.island show
-// storage` (SUPER + CTRL + SHIFT + S). Installed into Island's addons/storage by caelestia-mode island.
+// storage` (SUPER + Z). Installed into Island's addons/storage by caelestia-mode island.
 Addon {
   id: storageAddon
   views: [{ name: "storage", width: 900, padding: 12, component: storageView }]

@@ -206,7 +206,7 @@ install_payload "$ROOT/payload/island/audio/AudioView.qml" "$PREFIX/island/audio
 install_payload "$ROOT/payload/island/voxtype/VoxtypeAddon.qml" "$PREFIX/island/voxtype/VoxtypeAddon.qml"
 install_payload "$ROOT/payload/island/voxtype/VoxtypePill.qml" "$PREFIX/island/voxtype/VoxtypePill.qml"
 install_payload "$ROOT/payload/island/updates/UpdatesAddon.qml" "$PREFIX/island/updates/UpdatesAddon.qml"
-# Storage card (SUPER + CTRL + SHIFT + S): the notch grows into a dithered storage bar, drawn by a GPU shader
+# Storage card (SUPER + Z): the notch grows into a dithered storage bar, drawn by a GPU shader
 # (Dither/). Every file of the addon, including the compiled .qsb shaders, is installed as it is.
 while IFS= read -r f; do
   rel=${f#"$ROOT/payload/island/storage/"}
