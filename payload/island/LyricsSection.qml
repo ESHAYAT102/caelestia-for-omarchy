@@ -6,7 +6,7 @@ import Quickshell.Io
 // Synced lyrics under the now-playing controls, as in Caelestia's dashboard: the line being sung is
 // bright and centred, the rest dim and increasingly blurred above and below, scrolling with the song. Click a line to jump to it.
 // Lyrics come from LRCLIB (lrclib.net, an open lyrics database) by artist, title, album and length;
-// a song with only plain lyrics shows them unsynced. Installed into Island's views/player by
+// a song with only plain lyrics shows them unsynced; a song with none shows no section at all. Installed into Island's views/player by
 // caelestia-mode island; `view` is the PlayerView.
 Item {
   id: section
@@ -26,7 +26,8 @@ Item {
   property var cache: ({})
   property string fetching: ""
   readonly property bool synced: state === "synced"
-  readonly property bool shown: key !== ""
+  // Only a song that has lyrics shows the section; while looking, and when there are none, it takes no room.
+  readonly property bool shown: key !== "" && (state === "synced" || state === "plain")
 
   // The line being sung: the last one that has started.
   readonly property int current: {
@@ -113,7 +114,6 @@ Item {
     anchors.top: parent.top
     height: section.bodyHeight
     clip: true
-    visible: section.state === "synced" || section.state === "plain"
     model: section.lines
     interactive: section.state === "plain"
     boundsBehavior: Flickable.StopAtBounds
@@ -202,15 +202,5 @@ Item {
         GradientStop { position: 1; color: section.theme.background }
       }
     }
-  }
-
-  Text {
-    anchors.horizontalCenter: parent.horizontalCenter
-    anchors.verticalCenter: list.verticalCenter
-    visible: !list.visible
-    text: section.state === "loading" ? "Loading…" : "No lyrics found"
-    color: Qt.rgba(1, 1, 1, 0.45)
-    font.family: section.theme.textFontFamily
-    font.pixelSize: section.theme.size.body
   }
 }
