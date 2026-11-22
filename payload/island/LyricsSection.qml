@@ -121,16 +121,19 @@ Item {
     cacheBuffer: 4000
     // Synced: the sung line glides to the middle of the box (see `follow`), easing out as it arrives.
     NumberAnimation { id: glide; target: list; property: "contentY"; duration: 620; easing.type: Easing.OutCubic }
+    // Half a box of room before the first line and after the last, so even those can rest in the middle.
+    header: Item { width: list.width; height: section.synced ? list.height / 2 : 0 }
+    footer: Item { width: list.width; height: section.synced ? list.height / 2 : 0 }
     function target(index) {
       var it = list.itemAtIndex(index)
-      if (!it) return -1
-      var y = it.y + it.height / 2 - list.height / 2
-      return Math.max(list.originY, Math.min(list.originY + list.contentHeight - list.height, y))
+      if (!it) return null
+      return it.y + it.height / 2 - list.height / 2
     }
     function follow(animated) {
-      if (!section.synced || section.current < 0) { glide.stop(); return }
-      var y = list.target(section.current)
-      if (y < 0) { list.positionViewAtIndex(section.current, ListView.Center); return }
+      if (!section.synced) { glide.stop(); return }
+      var at = Math.max(0, section.current)   // before the first line is sung, rest on it
+      var y = list.target(at)
+      if (y === null) { list.positionViewAtIndex(at, ListView.Center); return }
       glide.stop()
       if (!animated || !list.visible) { list.contentY = y; return }
       glide.from = list.contentY
