@@ -54,15 +54,47 @@ Addon {
     return m + ":" + (s < 10 ? "0" + s : s)
   }
 
-  // The caller's name, when ZapFast also sent a notification for the call.
+  // The caller's name, when ZapFast also sent a notification for the call: its title may be the name
+  // or a generic "Incoming call" with the name in the body ("Name is calling you").
   function guessCaller() {
     var rows = host.notifications ? host.notifications.active || [] : []
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i]
-      if (/zapfast|whatsapp/i.test(String(r.app || "") + " " + String(r.appIcon || "")) && Date.now() - Number(r.timestamp || 0) < 15000)
-        return { name: String(r.summary || ""), image: r.image ? IconSource.source(r.image) : "" }
+      if (!/zapfast|whatsapp/i.test(String(r.app || "") + " " + String(r.appIcon || "")) || Date.now() - Number(r.timestamp || 0) > 20000) continue
+      var summary = String(r.summary || "").trim(), body = String(r.body || "").trim()
+      var name = summary
+      if (!summary || /^(incoming|whatsapp|zapfast|voice call|video call|missed)/i.test(summary) || /call/i.test(summary)) {
+        var m = /^(.+?)\s+is calling/i.exec(body)
+        name = m ? m[1] : (body.split("\n")[0] || "")
+        if (/^(incoming|whatsapp|zapfast|voice call|video call)/i.test(name)) name = ""
+      }
+      if (name) return { name: name, image: r.image ? IconSource.source(r.image) : "" }
     }
     return { name: "", image: "" }
+  }
+  // The notification can land a moment after the call's log line: look again for a few seconds.
+  property int lookTries: 0
+  Timer {
+    id: lookAgain
+    interval: 400
+    repeat: true
+    onTriggered: {
+      if (zapAddon.phase === "idle" || zapAddon.caller || ++zapAddon.lookTries > 15) {
+        stop()
+        if (!zapAddon.caller && zapAddon.phase !== "idle") zapAddon.noteMiss()
+        return
+      }
+      var who = zapAddon.guessCaller()
+      if (who.name) { zapAddon.caller = who.name; zapAddon.callerImage = who.image; stop() }
+    }
+  }
+  // Nothing named the caller: leave what ZapFast's notifications looked like, to see why.
+  Process { id: debugLog }
+  function noteMiss() {
+    var rows = host.notifications ? host.notifications.active || [] : []
+    var seen = rows.map(function(r) { return String(r.app || "") + "|" + String(r.appIcon || "") + "|" + String(r.summary || "").slice(0, 40) + "|" + String(r.body || "").slice(0, 60) }).join(" ;; ")
+    debugLog.command = ["bash", "-c", 'echo "$(date -Is) no caller; active notifications: $1" >> "$HOME/.local/state/zapfast-island.log"', "_", seen]
+    debugLog.running = true
   }
 
   function ring(id, isVideo) {
@@ -75,6 +107,8 @@ Addon {
     now = startedAt
     phase = "ringing"
     ringLimit.restart()
+    lookTries = 0
+    if (!caller) lookAgain.restart()
   }
   function answered() {
     if (phase === "idle") return
