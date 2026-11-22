@@ -46,6 +46,20 @@ if os.path.isfile(view_src) and os.path.isfile(views_qml):
       s = s.replace(marker, block + marker, 1)
       write(views_qml, s)
 
+# --- synced lyrics under the now-playing controls --------------------------
+lyrics_src = os.path.join(src, "LyricsSection.qml")
+player_qml = os.path.join(plugin, "views/player/PlayerView.qml")
+if os.path.isfile(lyrics_src) and os.path.isfile(player_qml):
+  shutil.copyfile(lyrics_src, os.path.join(plugin, "views/player/LyricsSection.qml"))
+  s = read(player_qml)
+  if "LyricsSection" not in s:
+    tail = "    }\n  }\n}"
+    stripped = s.rstrip()
+    if stripped.endswith(tail):
+      block = ("    }\n\n    // ---------- Lyrics ----------\n\n"
+               "    LyricsSection {\n      Layout.fillWidth: true\n      Layout.topMargin: 16\n      view: player\n    }\n  }\n}\n")
+      write(player_qml, stripped[:-len(tail)] + block)
+
 # --- native plugin picker (enable / disable / clone / remove) -------------
 picker_src = os.path.join(src, "PluginPicker.qml")
 if os.path.isfile(picker_src) and os.path.isfile(views_qml):
