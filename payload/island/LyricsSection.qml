@@ -1,9 +1,10 @@
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell.Io
 
 // Synced lyrics under the now-playing controls, as in Caelestia's dashboard: the line being sung is
-// bright and centred, the rest dim above and below, scrolling with the song. Click a line to jump to it.
+// bright and centred, the rest dim and increasingly blurred above and below, scrolling with the song. Click a line to jump to it.
 // Lyrics come from LRCLIB (lrclib.net, an open lyrics database) by artist, title, album and length;
 // a song with only plain lyrics shows them unsynced. Installed into Island's views/player by
 // caelestia-mode island; `view` is the PlayerView.
@@ -144,8 +145,14 @@ Item {
       width: list.width
       height: lineText.implicitHeight
       readonly property bool sung: section.synced && index === section.current
+      // 0 for the sung line, growing with distance from it (synced lyrics only).
+      property real blurAmount: section.synced && section.current >= 0 ? Math.min(0.8, Math.abs(index - section.current) * 0.28) : 0
+      Behavior on blurAmount { NumberAnimation { duration: 280 } }
       Text {
         id: lineText
+        layer.enabled: blurAmount > 0.01
+        layer.smooth: true
+        layer.effect: MultiEffect { blurEnabled: true; blurMax: 20; blur: blurAmount; autoPaddingEnabled: true }
         width: parent.width
         text: modelData.text === "" ? "♪" : modelData.text
         wrapMode: Text.WordWrap
