@@ -96,8 +96,10 @@ echo "F 6 $f"
 
 # --- 7 Caches: ~/.cache and the package caches
 echo "P $(tilde "$H/.cache")"
-b=$(nice -n 19 ionice -c3 du -sxB1 -- "$H/.cache" 2>/dev/null | awk 'NR==1{print $1}'); echo "A 7 ${b:-0}"
-big=$(nice -n 19 ionice -c3 du -sxB1 -- "$H"/.cache/* 2>/dev/null | sort -rn | head -12)
+# Spotify's and Spicetify's caches are left alone (clearing them resets Spotify's settings and Spicetify's
+# extensions), so they are not counted as something that can be cleared.
+b=$(nice -n 19 ionice -c3 du -sxB1 --exclude='*[Ss]potify*' --exclude='*[Ss]picetify*' -- "$H/.cache" 2>/dev/null | awk 'NR==1{print $1}'); echo "A 7 ${b:-0}"
+big=$(nice -n 19 ionice -c3 du -sxB1 -- "$H"/.cache/* 2>/dev/null | grep -vi 'spotify\|spicetify' | sort -rn | head -12)
 bn=""; bb=0
 while read -r sz p; do [ -z "$p" ] && continue; echo "C $(tilde "$p")"; [ "$bb" -eq 0 ] && { bb=$sz; bn=$(basename "$p"); }; done <<< "$big"
 for d in /var/cache; do [ -d "$d" ] && { echo "P $d"; b=$(nice -n 19 ionice -c3 du -sxB1 -- "$d" 2>/dev/null | awk 'NR==1{print $1}'); echo "A 7 ${b:-0}"; echo "C $d/pacman"; }; done

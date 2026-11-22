@@ -172,8 +172,8 @@ Item {
     if (kind === "caches" && !deleteCaches) return
     if (kind === "trash" && !deleteTrash) return
     deleting = kind
-    // caches: everything inside ~/.cache (apps rebuild it); the folder itself stays. /var/cache needs root and is left alone.
-    if (kind === "caches") deleter.command = ["bash", "-c", 'find "$HOME/.cache" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null; true']
+    // caches: everything inside ~/.cache (apps rebuild it) except Spotify's and Spicetify's, which hold settings; the folder itself stays. /var/cache needs root and is left alone.
+    if (kind === "caches") deleter.command = ["bash", "-c", 'find "$HOME/.cache" -mindepth 1 -maxdepth 1 ! -iname "*spotify*" ! -iname "*spicetify*" -exec rm -rf -- {} + 2>/dev/null; true']
     else deleter.command = ["bash", "-c", 'gio trash --empty 2>/dev/null; find "$HOME/.local/share/Trash/files" "$HOME/.local/share/Trash/info" -mindepth 1 -delete 2>/dev/null; true']
     deleter.running = true
   }
