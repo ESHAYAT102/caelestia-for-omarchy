@@ -40,7 +40,7 @@ Item {
   }
 
   visible: shown
-  implicitHeight: shown ? bodyHeight + 34 : 0
+  implicitHeight: shown ? bodyHeight : 0
   readonly property real bodyHeight: 156
 
   onKeyChanged: debounce.restart()
@@ -105,26 +105,12 @@ Item {
     onExited: function(code) { if (code !== 0 && section.fetching === section.key && section.state === "loading") section.state = "none" }
   }
 
-  // ---- header ----
-  Text {
-    id: heading
-    anchors.left: parent.left
-    anchors.top: parent.top
-    text: "Lyrics"
-    color: Qt.rgba(1, 1, 1, 0.55)
-    font.family: section.theme.textFontFamily
-    font.pixelSize: section.theme.size.callout
-    font.weight: Font.DemiBold
-    font.letterSpacing: section.theme.tracking(section.theme.textFontFamily, section.theme.size.callout)
-  }
-
   // ---- lines ----
   ListView {
     id: list
     anchors.left: parent.left
     anchors.right: parent.right
-    anchors.top: heading.bottom
-    anchors.topMargin: 8
+    anchors.top: parent.top
     height: section.bodyHeight
     clip: true
     visible: section.state === "synced" || section.state === "plain"
