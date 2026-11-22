@@ -5,7 +5,7 @@ import "../meetings"
 
 // ZapFast's call on the island (see ZapFastAddon): ringing, WhatsApp's green
 // phone pulsing beside who's calling and Dismiss / Open; in a call, the
-// length beside the same phone on the resting pill.
+// length at the edges of the resting pill, the clock between.
 Item {
   id: pill
   required property var zap
@@ -139,26 +139,27 @@ Item {
     }
   }
 
-  // In a call: the phone and the time on the resting pill.
-  Row {
+  // In a call: the phone leading and the time trailing, the island's clock kept between them.
+  Text {
     visible: !pill.ringing
-    anchors.centerIn: parent
-    spacing: 6
-    Text {
-      anchors.verticalCenter: parent.verticalCenter
-      text: "󰏲"
-      color: pill.green
-      font.family: pill.theme.fontFamily
-      font.pixelSize: 15
-    }
-    Text {
-      anchors.verticalCenter: parent.verticalCenter
-      text: pill.zap.timeText(pill.zap.elapsed)
-      color: pill.green
-      font.family: pill.theme.textFontFamily
-      font.pixelSize: pill.theme.size.body
-      font.weight: Font.DemiBold
-      font.features: { "tnum": 1 }
-    }
+    anchors.left: parent.left
+    anchors.leftMargin: 14
+    anchors.verticalCenter: parent.verticalCenter
+    text: "󰏲"
+    color: pill.green
+    font.family: pill.theme.fontFamily
+    font.pixelSize: 15
+  }
+  Text {
+    visible: !pill.ringing
+    anchors.right: parent.right
+    anchors.rightMargin: 16
+    anchors.verticalCenter: parent.verticalCenter
+    text: pill.zap.timeText(pill.zap.elapsed)
+    color: pill.green
+    font.family: pill.theme.textFontFamily
+    font.pixelSize: pill.theme.size.body
+    font.weight: Font.DemiBold
+    font.features: { "tnum": 1 }
   }
 }
