@@ -132,12 +132,31 @@ Item {
     interactive: section.state === "plain"
     boundsBehavior: Flickable.StopAtBounds
     spacing: 6
-    // Synced: the sung line rests in the middle of the box.
-    highlightRangeMode: section.synced ? ListView.StrictlyEnforceRange : ListView.NoHighlightRange
-    preferredHighlightBegin: height / 2 - 18
-    preferredHighlightEnd: height / 2 + 18
-    highlightMoveDuration: 380
-    currentIndex: section.synced ? Math.max(0, section.current) : 0
+    cacheBuffer: 4000
+    // Synced: the sung line glides to the middle of the box (see `follow`), easing out as it arrives.
+    NumberAnimation { id: glide; target: list; property: "contentY"; duration: 620; easing.type: Easing.OutCubic }
+    function target(index) {
+      var it = list.itemAtIndex(index)
+      if (!it) return -1
+      var y = it.y + it.height / 2 - list.height / 2
+      return Math.max(list.originY, Math.min(list.originY + list.contentHeight - list.height, y))
+    }
+    function follow(animated) {
+      if (!section.synced || section.current < 0) { glide.stop(); return }
+      var y = list.target(section.current)
+      if (y < 0) { list.positionViewAtIndex(section.current, ListView.Center); return }
+      glide.stop()
+      if (!animated || !list.visible) { list.contentY = y; return }
+      glide.from = list.contentY
+      glide.to = y
+      glide.start()
+    }
+    Connections {
+      target: section
+      function onCurrentChanged() { list.follow(true) }
+    }
+    onCountChanged: Qt.callLater(function() { list.follow(false) })
+    onHeightChanged: Qt.callLater(function() { list.follow(false) })
 
     delegate: Item {
       required property var modelData
@@ -162,9 +181,12 @@ Item {
         opacity: !section.synced ? 0.8 : sung ? 1 : Math.abs(index - section.current) === 1 ? 0.45 : 0.25
         Behavior on opacity { NumberAnimation { duration: 260 } }
         font.family: section.theme.textFontFamily
-        font.pixelSize: sung ? section.theme.size.title3 + 1 : section.theme.size.body
-        font.weight: sung ? Font.DemiBold : Font.Medium
-        Behavior on font.pixelSize { NumberAnimation { duration: 200 } }
+        font.pixelSize: section.synced ? section.theme.size.title3 + 1 : section.theme.size.body + 1
+        font.weight: Font.DemiBold
+        // Emphasis by scale, not size, so the lines never reflow while the list glides.
+        transformOrigin: Item.Center
+        scale: !section.synced || sung ? 1 : 0.86
+        Behavior on scale { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
       }
       MouseArea {
         anchors.fill: parent
