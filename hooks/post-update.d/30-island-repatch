@@ -11,4 +11,6 @@ plugin="$HOME/.config/omarchy/plugins/guilhermerisu.island"
 
 [[ -d $plugin ]] || exit 0
 [[ -f $patcher ]] && python3 "$patcher" "$plugin" "$src" >/dev/null 2>&1
+# A stale compiled-QML cache after files change gives "... is not a function".
+rm -rf "$HOME/.cache/quickshell/qmlcache"
 omarchy-restart-shell >/dev/null 2>&1 || true

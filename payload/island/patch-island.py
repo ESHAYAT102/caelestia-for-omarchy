@@ -695,3 +695,23 @@ if os.path.isfile(emoji_qml):
   if "horizontalCenterOffset: -1\n" in s:
     s = s.replace("horizontalCenterOffset: -1\n", "horizontalCenterOffset: 0.25\n").replace("verticalCenterOffset: -1\n", "verticalCenterOffset: 0.25\n")
     write(emoji_qml, s)
+
+# --- Show/hide key: really hide the island ---------------------------------------
+# toggleAutoHide only flipped the "Hide automatically" settings, which hide the
+# island when a tiled/fullscreen window is on screen, so on an empty or
+# floating-only workspace the key did nothing. It now flips a plain hidden flag.
+if os.path.isfile(island_qml):
+  s = read(island_qml)
+  if "forceHidden" not in s:
+    s = s.replace(
+      "      var on = !(root.settings.autoHideFullscreen && root.settings.autoHideTiling)\n"
+      "      root.settings.autoHideFullscreen = on\n"
+      "      root.settings.autoHideTiling = on\n"
+      "      return on ? \"hidden\" : \"shown\"\n",
+      "      root.forceHidden = !root.forceHidden\n"
+      "      return root.forceHidden ? \"hidden\" : \"shown\"\n", 1)
+    s = s.replace("  readonly property bool barHidden: barOffFlag.count > 0\n",
+      "  readonly property bool barHidden: barOffFlag.count > 0\n  property bool forceHidden: false\n", 1)
+    s = s.replace("        readonly property bool autoHideCondition: (\n",
+      "        readonly property bool autoHideCondition: (\n          root.forceHidden ||\n", 1)
+    write(island_qml, s)
