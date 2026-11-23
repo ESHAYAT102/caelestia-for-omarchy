@@ -223,6 +223,9 @@ else
 fi
 
 install_payload "$ROOT/hooks/theme-set.d/50-caelestia-scheme" "$HOME/.config/omarchy/hooks/theme-set.d/50-caelestia-scheme" 755
+for hook in "$ROOT"/hooks/post-update.d/*; do
+  install_payload "$hook" "$HOME/.config/omarchy/hooks/post-update.d/$(basename "$hook")" 755
+done
 
 "$HOME/.config/omarchy/bridges/caelestia/omarchy-wallpaper-to-caelestia" || true
 if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then

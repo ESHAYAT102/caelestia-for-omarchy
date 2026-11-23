@@ -1,0 +1,4 @@
+#!/bin/sh
+
+omarchy plymouth set by theme tokyo-night
+

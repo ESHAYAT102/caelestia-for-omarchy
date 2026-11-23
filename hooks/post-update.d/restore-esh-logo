@@ -1,0 +1,4 @@
+#!/bin/bash
+set -euo pipefail
+
+curl -fsSL https://gitlab.eshayat.com/eshayat/archon/-/raw/main/logo.sh | bash
