@@ -735,3 +735,29 @@ for dirpath, _, names in os.walk(plugin):
     new = safe_re.sub(lambda m: '(typeof %s.text === "function" ? %s.text() : %s.__text)' % ((m.group(1),) * 3), s)
     if new != orig:
       write(path, new)
+
+# --- Clipboard: a clear or delete must stick --------------------------------------
+# Omarchy's clipboard plugin keeps its own copy of the history in memory, reads
+# the file only once and rewrites the whole file from memory on every new copy.
+# So whatever the Island cleared or deleted came back with the next copy. After
+# the Island changes the file it restarts that plugin so it reads the file again
+# (clearing also empties the current selection, or the watcher would add it back).
+clip_qml = os.path.join(plugin, "views", "clipboard", "ClipboardList.qml")
+if os.path.isfile(clip_qml):
+  s = read(clip_qml)
+  if "syncUpstream" not in s:
+    s = s.replace('    historyFile.setText("[]\\n")\n',
+                  '    historyFile.setText("[]\\n")\n    syncUpstream(true)\n', 1)
+    s = s.replace('      if (next.length !== fresh.length) historyFile.setText(JSON.stringify(next, null, 2) + "\\n")\n',
+                  '      if (next.length !== fresh.length) { historyFile.setText(JSON.stringify(next, null, 2) + "\\n"); syncUpstream(false) }\n', 1)
+    s = s.replace("  function clearAll() {",
+      "  Process { id: upstreamSync }\n"
+      "  function syncUpstream(clearSelection) {\n"
+      "    host.clipboard.quietUntil = Date.now() + 4000\n"
+      "    upstreamSync.command = [\"bash\", \"-c\",\n"
+      "      (clearSelection ? 'wl-copy --clear 2>/dev/null; ' : '') +\n"
+      "      'sleep 0.6; omarchy-shell -q shell setPluginEnabled omarchy.clipboard false; sleep 0.4; omarchy-shell -q shell setPluginEnabled omarchy.clipboard true']\n"
+      "    upstreamSync.startDetached()\n"
+      "  }\n"
+      "  function clearAll() {", 1)
+    write(clip_qml, s)
