@@ -1,16 +1,33 @@
 #!/bin/bash
-# An Omarchy update can replace shell files underneath the running shell (the
-# Island's emoji picker, clipboard and menu then come up empty with
-# "FileView.text() is not a function"). Re-apply the Island patches and
-# restart the shell so it runs the new files.
+# An Omarchy update restarts the shell while packages are still being replaced,
+# and an Island started then can come up with empty emoji, clipboard history
+# and menu. Once the update is done: re-apply the Island patches, restart the
+# shell, and restart it once more if it still logs the known start-up errors.
 set -uo pipefail
 
 src="$HOME/.local/share/caelestia-shell/island"
 patcher="$src/patch-island.py"
 plugin="$HOME/.config/omarchy/plugins/guilhermerisu.island"
+log="$HOME/.local/state/caelestia-post-update.log"
 
 [[ -d $plugin ]] || exit 0
-[[ -f $patcher ]] && python3 "$patcher" "$plugin" "$src" >/dev/null 2>&1
-# A stale compiled-QML cache after files change gives "... is not a function".
-rm -rf "$HOME/.cache/quickshell/qmlcache"
-omarchy-restart-shell >/dev/null 2>&1 || true
+mkdir -p "$(dirname "$log")"
+say() { printf '%s %s\n' "$(date '+%F %T')" "$*" >>"$log"; }
+
+say "post-update: patching the Island"
+[[ -f $patcher ]] && python3 "$patcher" "$plugin" "$src" >>"$log" 2>&1
+
+for attempt in 1 2 3; do
+  # A stale compiled-QML cache can also leave old code running.
+  rm -rf "$HOME/.cache/quickshell/qmlcache"
+  omarchy-restart-shell >/dev/null 2>&1 || true
+  sleep 15
+  if journalctl --user --since "-15 sec" --no-pager 2>/dev/null |
+    grep -q "is not a function"; then
+    say "attempt $attempt: shell still logs 'is not a function', restarting again"
+  else
+    say "attempt $attempt: shell is clean"
+    break
+  fi
+done
+exit 0

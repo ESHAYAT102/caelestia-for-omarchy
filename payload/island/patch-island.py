@@ -715,3 +715,23 @@ if os.path.isfile(island_qml):
     s = s.replace("        readonly property bool autoHideCondition: (\n",
       "        readonly property bool autoHideCondition: (\n          root.forceHidden ||\n", 1)
     write(island_qml, s)
+
+# --- FileView reads that cannot fail ---------------------------------------------
+# A shell that starts while an update is still replacing packages can load a
+# FileView whose text() is not a function, which left the emoji picker,
+# clipboard history, menu and launcher data empty until the next restart. Every
+# read falls back to the underlying property the same function wraps.
+import re
+safe_re = re.compile(r'(?<![\w.])(?<!\? )([A-Za-z_]\w*File)\.text\(\)(?! :)')
+for dirpath, _, names in os.walk(plugin):
+  for name in names:
+    if not name.endswith(".qml"):
+      continue
+    path = os.path.join(dirpath, name)
+    orig = read(path)
+    s = orig
+    # (an earlier non-idempotent pass nested the guard twice; collapse that)
+    s = re.sub(r'\(typeof (\w+)\.text === "function" \? \(typeof \1\.text === "function" \? \1\.text\(\) : \1\.__text\) : \1\.__text\)', r'(typeof \1.text === "function" ? \1.text() : \1.__text)', s)
+    new = safe_re.sub(lambda m: '(typeof %s.text === "function" ? %s.text() : %s.__text)' % ((m.group(1),) * 3), s)
+    if new != orig:
+      write(path, new)
