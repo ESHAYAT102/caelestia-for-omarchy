@@ -1,4 +1,5 @@
 #!/bin/sh
 
-omarchy plymouth set by theme tokyo-night
-
+# Needs sudo: an update grants it passwordless for its run. Run by hand it has
+# no terminal to ask on, so do not let that fail the hooks after it.
+omarchy plymouth set by theme tokyo-night || true
