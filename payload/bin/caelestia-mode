@@ -139,9 +139,6 @@ if needle in s:
   open(p, 'w').write(s)
 PY
   fi
-  # Native reminder view, and overlay-launching menu entries open island views.
-  local island_patch="$HOME/.local/share/caelestia-shell/island/patch-island.py"
-  [[ -f $island_patch ]] && python3 "$island_patch" "$island_plugin" "$HOME/.local/share/caelestia-shell/island"
   # Clipboard list: Ctrl+D removes the selected entry, Ctrl+Shift+D clears all.
   local clip="$island_plugin/views/clipboard/ClipboardList.qml"
   if [[ -f $clip ]] && ! grep -q 'function clearAll' "$clip"; then
@@ -149,6 +146,9 @@ PY
       -e '/^    } else if (event.key === Qt.Key_Delete) {/i\    } else if ((event.modifiers \& Qt.ControlModifier) \&\& event.key === Qt.Key_D) {\n      if (event.modifiers \& Qt.ShiftModifier) clearAll(); else remove(selected)\n      event.accepted = true' \
       -e '/^  \/\/ Writing the shared history file/i\  function clearAll() {\n    pendingRemoveKey = ""\n    history = []\n    historyFile.setText("[]\\n")\n  }\n' "$clip"
   fi
+  # Native reminder view, and overlay-launching menu entries open island views.
+  local island_patch="$HOME/.local/share/caelestia-shell/island/patch-island.py"
+  [[ -f $island_patch ]] && python3 "$island_patch" "$island_plugin" "$HOME/.local/share/caelestia-shell/island"
 }
 
 # Park Island's keybinds (keeping live edits made in its Settings) so the

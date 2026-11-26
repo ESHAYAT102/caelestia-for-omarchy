@@ -737,27 +737,48 @@ for dirpath, _, names in os.walk(plugin):
       write(path, new)
 
 # --- Clipboard: a clear or delete must stick --------------------------------------
-# Omarchy's clipboard plugin keeps its own copy of the history in memory, reads
-# the file only once and rewrites the whole file from memory on every new copy.
-# So whatever the Island cleared or deleted came back with the next copy. After
-# the Island changes the file it restarts that plugin so it reads the file again
-# (clearing also empties the current selection, or the watcher would add it back).
+# Omarchy's clipboard plugin keeps its own copy of the history in memory and
+# rewrites the whole file from it on every new copy, so whatever the Island
+# cleared or deleted came back. The Island remembers what it removed and filters
+# it out again whenever the file changes (something copied again is welcome
+# back). No plugin restart: that froze the whole shell for a moment.
 clip_qml = os.path.join(plugin, "views", "clipboard", "ClipboardList.qml")
-if os.path.isfile(clip_qml):
+watch_qml = os.path.join(plugin, "services", "ClipboardWatcher.qml")
+if os.path.isfile(clip_qml) and os.path.isfile(watch_qml):
   s = read(clip_qml)
-  if "syncUpstream" not in s:
-    s = s.replace('    historyFile.setText("[]\\n")\n',
-                  '    historyFile.setText("[]\\n")\n    syncUpstream(true)\n', 1)
-    s = s.replace('      if (next.length !== fresh.length) historyFile.setText(JSON.stringify(next, null, 2) + "\\n")\n',
-                  '      if (next.length !== fresh.length) { historyFile.setText(JSON.stringify(next, null, 2) + "\\n"); syncUpstream(false) }\n', 1)
-    s = s.replace("  function clearAll() {",
-      "  Process { id: upstreamSync }\n"
-      "  function syncUpstream(clearSelection) {\n"
-      "    host.clipboard.quietUntil = Date.now() + 4000\n"
-      "    upstreamSync.command = [\"bash\", \"-c\",\n"
-      "      (clearSelection ? 'wl-copy --clear 2>/dev/null; ' : '') +\n"
-      "      'sleep 0.6; omarchy-shell -q shell setPluginEnabled omarchy.clipboard false; sleep 0.4; omarchy-shell -q shell setPluginEnabled omarchy.clipboard true']\n"
-      "    upstreamSync.startDetached()\n"
-      "  }\n"
-      "  function clearAll() {", 1)
+  orig = s
+  # drop the earlier restart-the-plugin approach
+  s = re.sub(r'  Process \{ id: upstreamSync \}\n  function syncUpstream\(clearSelection\) \{\n.*?\n  \}\n(?=  function clearAll)', '', s, flags=re.S)
+  s = s.replace('    syncUpstream(true)\n', '')
+  s = s.replace('; syncUpstream(false) }', ' }')
+  if "forget(history.map" not in s:
+    s = s.replace('    history = []\n    historyFile.setText("[]\\n")\n',
+      '    host.clipboard.forget(history.map(function(e) { return ClipboardHistory.entryKey(e) }))\n'
+      '    history = []\n    historyFile.setText("[]\\n")\n', 1)
+  if "clipboard.forget([key])" not in s:
+    plain = '      if (next.length !== fresh.length) historyFile.setText(JSON.stringify(next, null, 2) + "\\n")\n'
+    braced = '      if (next.length !== fresh.length) { historyFile.setText(JSON.stringify(next, null, 2) + "\\n") }\n'
+    tracked = '      if (next.length !== fresh.length) { host.clipboard.forget([key]); historyFile.setText(JSON.stringify(next, null, 2) + "\\n") }\n'
+    s = s.replace(braced, tracked, 1).replace(plain, tracked, 1)
+  if s != orig:
     write(clip_qml, s)
+  w = read(watch_qml)
+  if "function forget(" not in w:
+    w = w.replace("  function historyChanged(raw) {\n",
+      "  // Keys the Island cleared or deleted, kept out of the history file.\n"
+      "  property var forgotten: ({})\n"
+      "  function forget(keys) {\n"
+      "    for (var i = 0; i < keys.length; i++) forgotten[keys[i]] = true\n"
+      "  }\n"
+      "  function historyChanged(raw) {\n", 1)
+    w = w.replace("    var history = ClipboardHistory.parseHistory(raw)\n",
+      "    var history = ClipboardHistory.parseHistory(raw)\n"
+      "    // The first entry is the newest copy, so it may stay even if once removed.\n"
+      "    if (history.length) delete forgotten[ClipboardHistory.entryKey(history[0])]\n"
+      "    var kept = history.filter(function(e) { return !forgotten[ClipboardHistory.entryKey(e)] })\n"
+      "    if (kept.length !== history.length) {\n"
+      "      history = kept\n"
+      "      watchHistoryFile.setText(JSON.stringify(kept, null, 2) + \"\\n\")\n"
+      "    }\n", 1)
+    w = w.replace("    watchChanges: true\n", "    watchChanges: true\n    atomicWrites: true\n", 1)
+    write(watch_qml, w)
