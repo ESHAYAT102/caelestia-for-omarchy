@@ -18,7 +18,9 @@ Addon {
   ongoing: phase !== "idle"
   pillAsks: phase === "ringing"
   readonly property bool revealIsland: phase === "ringing"
-  pillWidth: 380
+  // Ringing needs room for the caller and buttons; in a call only the phone
+  // and the length sit beside the clock (wider once it shows hours).
+  pillWidth: phase === "ringing" ? 380 : elapsed >= 3600000 ? 196 : 172
   pillHeight: phase === "ringing" ? 76 : restHeight
   function pillClicked() { zapAddon.open() }
 
