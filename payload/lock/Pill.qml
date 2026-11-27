@@ -499,15 +499,46 @@ DesignBase {
           height: parent.height
           radius: height / 2
           color: lock.cream
-          width: lock.player && lock.player.length > 0
-            ? parent.width * Math.max(0, Math.min(1, lock.player.position / lock.player.length)) : 0
-          Behavior on width { NumberAnimation { duration: 900; easing.type: Easing.Linear } }
+          // Only drawn once the position has been read fresh: the cached one
+          // can be from long ago (or another track), which showed it full.
+          readonly property real frac: track.fresh && lock.player && lock.player.length > 0
+            ? Math.max(0, Math.min(1, lock.player.position / lock.player.length)) : 0
+          width: parent.width * frac
+          // Glide between the once-a-second updates, but jump on a seek.
+          Behavior on width {
+            enabled: track.smooth
+            NumberAnimation { duration: 1000; easing.type: Easing.Linear }
+          }
         }
-        // MPRIS only reports the position when asked.
+        // MPRIS only reports the position when asked: ask straight away
+        // (and whenever the player or track changes), then every second.
+        property bool fresh: false
+        property bool smooth: false
+        property real lastFrac: 0
+        function refresh() {
+          if (!lock.player) { fresh = false; return }
+          lock.player.positionChanged()
+          var f = lock.player.length > 0 ? lock.player.position / lock.player.length : 0
+          // A jump (new track, seek, first read) snaps; normal play glides.
+          smooth = fresh && Math.abs(f - lastFrac) < 0.05
+          lastFrac = f
+          fresh = true
+        }
+        Connections {
+          target: lock
+          function onPlayerChanged() { track.fresh = false; track.refresh() }
+        }
+        Connections {
+          target: lock.player
+          ignoreUnknownSignals: true
+          function onTrackTitleChanged() { track.fresh = false; track.refresh() }
+          function onIsPlayingChanged() { track.refresh() }
+        }
+        Component.onCompleted: refresh()
         Timer {
-          interval: 1000; repeat: true
-          running: media.visible && !!lock.player && lock.player.isPlaying && lock.videoPlaying
-          onTriggered: if (lock.player) lock.player.positionChanged()
+          interval: 1000; repeat: true; triggeredOnStart: true
+          running: media.visible && !!lock.player && lock.videoPlaying
+          onTriggered: track.refresh()
         }
       }
     }
