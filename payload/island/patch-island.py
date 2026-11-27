@@ -905,3 +905,57 @@ if os.path.isdir(face_src) and os.path.isfile(addons_qml):
       write(addons_qml, s.replace(marker, entry + marker, 1))
     else:
       print("patch-island: Addons.qml marker not found; face unlock not registered", file=sys.stderr)
+
+# --- pill style: round pictures -----------------------------------------------------
+# With the round-ended pill, the small pictures on it are circles too: album art
+# (the media pill, its glance, satellite and capsule forms) and notification
+# icons (the banner and the history). The notch keeps its rounded squares, and
+# the open player keeps its square cover.
+for rel, old, host, round_value in (
+  ("components/MediaPill.qml", "    width: 30; height: 30; radius: 8\n", "media.host", "width / 2"),
+  ("components/MediaSatellitePill.qml", "      radius: 5\n", "satellite.host", "width / 2"),
+  ("components/GlanceBar.qml", "          radius: 4\n", "glanceBar.host", "width / 2"),
+  ("components/HoverCapsules.qml", "        radius: 5\n        color: \"#2a2a2c\"\n", "capsules.host", "width / 2"),
+  ("components/NotificationPill.qml", "    radius: height * 0.28\n", "host", "height / 2"),
+  ("views/control-center/NotificationHistory.qml", "          width: 36; height: 36; radius: history.center.host.theme.radii.large\n",
+   "history.center.host", "width / 2"),
+):
+  path = os.path.join(plugin, rel)
+  if not os.path.isfile(path):
+    continue
+  s = read(path)
+  if "caelestia: round in pill style" in s:
+    continue
+  if s.count(old) < 1:
+    print("patch-island: picture radius not found in " + rel, file=sys.stderr)
+    continue
+  line = old.split("\n")[0]
+  before, notch_value = line.rsplit("radius: ", 1)
+  new_line = (before + "radius: " + host + ".settings.notch ? " + notch_value + " : " + round_value
+              + "  // caelestia: round in pill style")
+  write(path, s.replace(old, old.replace(line, new_line, 1), 1))
+
+# --- pill style: the album art concentric with the pill's end ------------------------
+# As far from the left edge as from the top and bottom (the pill layer is already
+# inset by caelestiaPillInset, so that is taken off).
+media_qml = os.path.join(plugin, "components/MediaPill.qml")
+if os.path.isfile(media_qml):
+  s = read(media_qml)
+  old = "    anchors.left: parent.left\n    anchors.leftMargin: 8\n"
+  if old in s:
+    write(media_qml, s.replace(old,
+      "    anchors.left: parent.left\n"
+      "    anchors.leftMargin: media.host.settings.notch ? 8 : (parent.height - height) / 2 - media.host.caelestiaPillInset\n", 1))
+
+# --- pill style: the notification icon as far from the left as from top and bottom ----
+# 15 each way (a 54 icon in the 84 banner); the inset of the pill layer is taken
+# off, and the action buttons stay lined up with the icon.
+if os.path.isfile(pill_qml):
+  s = read(pill_qml)
+  orig = s
+  s = s.replace("    anchors.left: parent.left\n    anchors.leftMargin: 15\n    anchors.verticalCenter: parent.verticalCenter\n",
+    "    anchors.left: parent.left\n    anchors.leftMargin: 15 - host.caelestiaPillInset\n    anchors.verticalCenter: parent.verticalCenter\n", 1)
+  s = s.replace("    anchors.leftMargin: 15\n    anchors.right: parent.right\n    anchors.rightMargin: 15\n",
+    "    anchors.leftMargin: 15 - host.caelestiaPillInset\n    anchors.right: parent.right\n    anchors.rightMargin: 15 - host.caelestiaPillInset\n", 1)
+  if s != orig:
+    write(pill_qml, s)
