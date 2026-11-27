@@ -40,6 +40,12 @@ if $failed; then
   publish true true
   sleep 1.3
 fi
+# A face scan runs ahead of this prompt (Glance). If one has just failed, let
+# the island finish shaking its head before the prompt takes its place.
+if journalctl --user -u glanced --since "-2s" -o cat 2>/dev/null \
+   | grep -Eq 'scan: (no_match|spoof_denied|timed_out|no_face|error)'; then
+  sleep 0.8
+fi
 publish true false
 
 # The island acknowledges within a moment, or the terminal is used.

@@ -848,3 +848,60 @@ if os.path.isfile(ws_qml):
     write(ws_qml, s.replace(old,
       "  // caelestia: as a pill, the dots get the same snug margin as the clock.\n"
       "  pillWidth: Math.max(host.workspaceIds.length * (slot + gap) + (host.settings.notch ? 42 : 30), host.restingWidth)\n", 1))
+
+# --- pill style: room for the round ends ------------------------------------------------
+# Pills lay their contents out from the island's edges (album art 8 in, a
+# sound wave 16 in...), which suits the notch's square top corners; with the
+# round ends of the pill style, those contents ran into the curve and the ends
+# looked cut off. In pill style every live activity gets an inset either side
+# and is that much wider. The workspace pill, centred and sized to match the
+# clock, opts out.
+if os.path.isfile(island_qml):
+  s = read(island_qml)
+  orig = s
+  if "caelestiaPillInset" not in s:
+    s = s.replace("  readonly property real uiScale: 0.7\n",
+      "  readonly property real uiScale: 0.7\n"
+      "  // caelestia: in pill style, how far live activities sit in from each end.\n"
+      "  readonly property real caelestiaPillInset: settings.notch ? 0 : 8\n", 1)
+    s = s.replace("            : activePill ? activePill.pillWidth + (activePill.keepsClock ? clockExtra : 0)\n",
+      "            : activePill ? activePill.pillWidth + (activePill.keepsClock ? clockExtra : 0)\n"
+      "              + (activePill.caelestiaNoInset ? 0 : 2 * root.caelestiaPillInset)\n", 1)
+    s = s.replace("          Item {\n            id: pills\n            anchors.fill: parent\n",
+      "          Item {\n            id: pills\n            anchors.fill: parent\n"
+      "            anchors.leftMargin: active && !active.caelestiaNoInset ? root.caelestiaPillInset : 0\n"
+      "            anchors.rightMargin: anchors.leftMargin\n", 1)
+  if s != orig:
+    write(island_qml, s)
+pill_base = os.path.join(plugin, "components", "IslandPill.qml")
+if os.path.isfile(pill_base):
+  s = read(pill_base)
+  if "caelestiaNoInset" not in s:
+    write(pill_base, s.replace("  property bool keepsClock: false\n",
+      "  property bool keepsClock: false\n"
+      "  // caelestia: true to fill the island edge to edge even in pill style.\n"
+      "  property bool caelestiaNoInset: false\n", 1))
+if os.path.isfile(ws_qml):
+  s = read(ws_qml)
+  if "caelestiaNoInset" not in s:
+    write(ws_qml, s.replace("  pillHeight: host.clockHeight\n",
+      "  pillHeight: host.clockHeight\n  caelestiaNoInset: true\n", 1))
+
+# --- face unlock (Glance) -----------------------------------------------------------
+# An addon (addons/faceunlock) showing the face animation while glanced scans.
+face_src = os.path.join(src, "faceunlock")
+if os.path.isdir(face_src) and os.path.isfile(addons_qml):
+  dest = os.path.join(plugin, "addons/faceunlock")
+  os.makedirs(dest, exist_ok=True)
+  for name in os.listdir(face_src):
+    shutil.copyfile(os.path.join(face_src, name), os.path.join(dest, name))
+  s = read(addons_qml)
+  if 'id: "faceunlock"' not in s:
+    entry = (
+      '    { id: "faceunlock", name: "Face Unlock", icon: "\\U000f0c7b", color: "#30d158", default: true, source: "faceunlock/FaceUnlockAddon.qml",\n'
+      '      description: "The face scan (Glance) on the island, for sudo and the lock screen" },\n')
+    marker = "    // Before the timer, so a call holds the island over a countdown.\n"
+    if marker in s:
+      write(addons_qml, s.replace(marker, entry + marker, 1))
+    else:
+      print("patch-island: Addons.qml marker not found; face unlock not registered", file=sys.stderr)

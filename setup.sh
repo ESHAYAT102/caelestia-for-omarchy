@@ -218,6 +218,9 @@ install_payload "$ROOT/payload/island/audio/AudioAddon.qml" "$PREFIX/island/audi
 install_payload "$ROOT/payload/island/audio/AudioView.qml" "$PREFIX/island/audio/AudioView.qml"
 install_payload "$ROOT/payload/island/voxtype/VoxtypeAddon.qml" "$PREFIX/island/voxtype/VoxtypeAddon.qml"
 install_payload "$ROOT/payload/island/voxtype/VoxtypePill.qml" "$PREFIX/island/voxtype/VoxtypePill.qml"
+install_payload "$ROOT/payload/island/faceunlock/FaceUnlockAddon.qml" "$PREFIX/island/faceunlock/FaceUnlockAddon.qml"
+install_payload "$ROOT/payload/island/faceunlock/FaceUnlockPill.qml" "$PREFIX/island/faceunlock/FaceUnlockPill.qml"
+install_payload "$ROOT/payload/island/faceunlock/FaceGlyph.qml" "$PREFIX/island/faceunlock/FaceGlyph.qml"
 install_payload "$ROOT/payload/island/updates/UpdatesAddon.qml" "$PREFIX/island/updates/UpdatesAddon.qml"
 # Storage card (SUPER + Z): the notch grows into a dithered storage bar, drawn by a GPU shader
 # (Dither/). Every file of the addon, including the compiled .qsb shaders, is installed as it is.

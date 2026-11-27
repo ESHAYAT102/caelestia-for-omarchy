@@ -244,3 +244,87 @@ patch(os.path.join(plugin, "Service.qml"), [
      "    function onScreensChanged() {\n      root.requestSessionLock()\n",
      "    function onScreensChanged() {\n      root.lastScreensChangeAt = Date.now()\n      root.requestSessionLock()\n"),
 ])
+
+# A face unlock plays its tick in the pill before the outro, so the guard that
+# unlocks anyway allows for it.
+patch(os.path.join(plugin, "Service.qml"), [
+    ("interval: 2000; onTriggered: root.finishUnlock()",
+     "id: unlockOutroGuard; interval: 900; onTriggered: root.finishUnlock()",
+     "id: unlockOutroGuard; interval: 2000; onTriggered: root.finishUnlock()"),
+])
+
+# --- Face unlock on request ---------------------------------------------------------
+# A design asks with faceRequested() (Pill: the spacebar). The service runs one
+# Glance scan and unlocks only if it exits 0, which it does solely for a
+# recognised face; anything else counts a failure and the password is still
+# there. This replaces pam_glance in the password stack, which scanned on every
+# password too.
+patch(os.path.join(plugin, "LockHost.qml"), [
+    ("property bool faceAuthenticating",
+     "  property string desktopPath: \"\"  // caelestia: the desktop at lock time\n",
+     "  property string desktopPath: \"\"  // caelestia: the desktop at lock time\n"
+     "  property bool faceAuthenticating: false  // caelestia: face unlock\n"
+     "  property int faceFailures: 0\n"),
+    ('"faceAuthenticating", "faceFailures"',
+     '"unlockPlayback", "desktopPath"]',
+     '"unlockPlayback", "desktopPath", "faceAuthenticating", "faceFailures"]'),
+])
+
+patch(os.path.join(plugin, "Service.qml"), [
+    ("function startFace()",
+     "  function startFingerprint() {\n",
+     "  // caelestia: face unlock (Glance), run only when asked for.\n"
+     "  readonly property string faceCtl: root.home + \"/.local/share/glance/bin/glancectl\"\n"
+     "  property bool faceConfigured: false\n"
+     "  property bool faceAuthenticating: false\n"
+     "  property int faceFailures: 0\n"
+     "  Process {\n"
+     "    id: faceCheck\n"
+     "    running: true\n"
+     "    command: [\"test\", \"-x\", root.faceCtl]\n"
+     "    onExited: function(code) { root.faceConfigured = code === 0 }\n"
+     "  }\n"
+     "  Process {\n"
+     "    id: faceProc\n"
+     "    command: [root.faceCtl, \"authenticate\", \"--json\"]\n"
+     "    onExited: function(code) { root.faceDone(code === 0) }\n"
+     "  }\n"
+     "  Timer { id: faceGuard; interval: 20000; onTriggered: { root.faceDone(false); faceProc.running = false } }\n"
+     "  function startFace() {\n"
+     "    if (!lockRequested || !root.locked || !root.faceConfigured || root.unlockOutro\n"
+     "        || root.authenticatingPassword || root.faceAuthenticating || faceProc.running) return\n"
+     "    runWake()\n"
+     "    failureMessage = \"\"\n"
+     "    root.faceAuthenticating = true\n"
+     "    faceGuard.restart()\n"
+     "    faceProc.running = true\n"
+     "  }\n"
+     "  function faceDone(recognised) {\n"
+     "    // A scan that was cancelled (unlocked, or a new lock) counts for nothing.\n"
+     "    if (!root.faceAuthenticating) return\n"
+     "    faceGuard.stop()\n"
+     "    root.faceAuthenticating = false\n"
+     "    if (!lockRequested) return\n"
+     "    if (recognised) root.beginUnlock()\n"
+     "    else root.faceFailures += 1\n"
+     "  }\n"
+     "  function stopFace() {\n"
+     "    faceGuard.stop()\n"
+     "    root.faceAuthenticating = false\n"
+     "    root.faceFailures = 0\n"
+     "    faceProc.running = false\n"
+     "    faceCheck.running = true\n"
+     "  }\n"
+     "  function startFingerprint() {\n"),
+    ("root.stopFace()",
+     "    fingerprintRetryTimer.stop()\n    if (passwordPam.active) passwordPam.abort()\n",
+     "    fingerprintRetryTimer.stop()\n    root.stopFace()\n    if (passwordPam.active) passwordPam.abort()\n"),
+    ("faceConfigured: root.faceConfigured",
+     "        desktopPath: root.desktopShotFor(lockSurface.screen)\n",
+     "        desktopPath: root.desktopShotFor(lockSurface.screen)\n"
+     "        faceConfigured: root.faceConfigured\n"
+     "        faceAuthenticating: root.faceAuthenticating\n"
+     "        faceFailures: root.faceFailures\n"
+     "        onFaceRequested: root.startFace()\n"),
+])
+

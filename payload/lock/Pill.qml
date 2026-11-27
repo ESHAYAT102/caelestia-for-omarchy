@@ -189,10 +189,46 @@ DesignBase {
   }
   // The unlock hand-off: the host waits for unlockFinished().
   onUnlockPlaybackChanged: if (unlockPlayback) {
-    intro.stop(); lock.flying = true; lock.leaving = true
+    intro.stop()
+    // Unlocked by face: let the tick land in the pill before it leaves.
+    if (lock.facePhase === "scan" || lock.facePhase === "ok") {
+      lock.faceFinished("unlocked")
+      faceHold.stop()
+      faceOutroPause.start()
+    } else {
+      lock.startOutro()
+    }
+  }
+  Timer { id: faceOutroPause; interval: 700; onTriggered: lock.startOutro() }
+  function startOutro() {
+    lock.facePhase = "idle"
+    lock.flying = true; lock.leaving = true
     if (lock.hasDesktop) liveIsland.running = true
     outro.start()
   }
+
+  // ----- Face unlock (Glance) -----
+  // The spacebar, with nothing typed, asks the service for a scan: the pill
+  // grows into the face animation, then ticks and unlocks, or shakes its head
+  // and goes back to waiting for the password.
+  property bool faceAuthenticating: false   // from the host: a scan is running
+  property int faceFailures: 0              // from the host
+  property string facePhase: "idle"   // idle | scan | ok | fail
+  property string faceShown: "scan"   // what the glyph draws while it fades
+  onFacePhaseChanged: if (facePhase !== "idle") faceShown = facePhase
+  property real faceT: facePhase === "idle" ? 0 : 1
+  Behavior on faceT { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+  // Before any attempt the pill shows a face; after a miss, the padlock.
+  readonly property bool faceOffered: faceConfigured && faceFailures === 0 && failedAttempts === 0
+  onFaceAuthenticatingChanged: if (faceAuthenticating && !leaving) { faceHold.stop(); facePhase = "scan" }
+  onFaceFailuresChanged: if (faceFailures > 0) faceFinished("fail")
+  function faceFinished(outcome) {
+    if (facePhase !== "scan") return
+    facePhase = outcome === "unlocked" ? "ok" : "fail"
+    faceHold.interval = facePhase === "ok" ? 1100 : 850
+    faceHold.restart()
+  }
+  Timer { id: faceHold; onTriggered: lock.facePhase = "idle" }
   // The island keeps running under the lock; ask where it is now, so the pill
   // ends on its current shape and the hand-off doesn't jump.
   property var islandLive: null
@@ -863,6 +899,12 @@ DesignBase {
   LockInput {
     id: field
     lock: lock
+    Keys.onSpacePressed: function(event) {
+      // With nothing typed, space means "look at me"; otherwise it's typed.
+      var ask = lock.faceConfigured && lock.passwordText.length === 0 && !lock.authenticatingPassword && !lock.leaving && lock.facePhase !== "scan"
+      event.accepted = ask || lock.facePhase === "scan"
+      if (ask && !event.isAutoRepeat) { lock.wakeRequested(); lock.faceRequested() }
+    }
     x: -1000; width: 10; height: 10
     opacity: 0
     cursorDelegate: Item {}
@@ -877,8 +919,11 @@ DesignBase {
     // Grows a little once you start typing, and back when it is empty again.
     property real grow: lock.typed > 0 && !lock.authenticatingPassword && !lock.leaving ? 1 : 0
     Behavior on grow { NumberAnimation { duration: 260; easing.type: Easing.OutBack; easing.overshoot: 1.6 } }
-    width: lock.startW + (pillBox.lockedWidth + 12 * lock.pk * grow - lock.startW) * s
-    height: lock.startH + (lock.pillH1 + 8 * lock.pk * grow - lock.startH) * s
+    readonly property real baseW: lock.startW + (pillBox.lockedWidth + 12 * lock.pk * grow - lock.startW) * s
+    readonly property real baseH: lock.startH + (lock.pillH1 + 8 * lock.pk * grow - lock.startH) * s
+    // During a face scan: a rounded square around the animation.
+    width: baseW + (110 * lock.pk - baseW) * lock.faceT
+    height: baseH + (84 * lock.pk - baseH) * lock.faceT
     x: (lock.width - width) / 2 + nudge.x
     // The top edge stays put; it grows downwards and sideways.
     y: lock.startY + (lock.pillY1 - lock.startY) * s
@@ -902,9 +947,10 @@ DesignBase {
       anchors.fill: parent
       color: "#000000"
       // Square on top while it is the notch, round all over as the pill.
-      topLeftRadius: lock.startTop + (height / 2 - lock.startTop) * pillBox.s
+      readonly property real faceR: 31 * lock.pk
+      topLeftRadius: (lock.startTop + (height / 2 - lock.startTop) * pillBox.s) * (1 - lock.faceT) + faceR * lock.faceT
       topRightRadius: topLeftRadius
-      bottomLeftRadius: lock.startBottom + (height / 2 - lock.startBottom) * pillBox.s
+      bottomLeftRadius: (lock.startBottom + (height / 2 - lock.startBottom) * pillBox.s) * (1 - lock.faceT) + faceR * lock.faceT
       bottomRightRadius: bottomLeftRadius
     }
 
@@ -965,7 +1011,7 @@ DesignBase {
       id: padlock
       anchors.centerIn: parent
       width: 11 * lock.pk; height: 13 * lock.pk
-      property real shown: lock.typed === 0 && !lock.authenticatingPassword && !lock.leaving ? 1 : 0
+      property real shown: lock.typed === 0 && !lock.authenticatingPassword && !lock.leaving && lock.facePhase === "idle" && !lock.faceOffered ? 1 : 0
       Behavior on shown { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
       readonly property real r: Math.max(0, Math.min(1, (pillBox.s - 0.45) / 0.55))
       readonly property real re: r * r * (3 - 2 * r)
@@ -998,6 +1044,28 @@ DesignBase {
       }
     }
 
+    // Waiting: a small face where the padlock would be (press space).
+    FaceGlyph {
+      anchors.centerIn: parent
+      width: 17 * lock.pk; height: 17 * lock.pk
+      ink: lock.cream
+      property real shown: lock.typed === 0 && !lock.authenticatingPassword && !lock.leaving && lock.facePhase === "idle" && lock.faceOffered ? 1 : 0
+      Behavior on shown { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+      readonly property real r: Math.max(0, Math.min(1, (pillBox.s - 0.45) / 0.55))
+      readonly property real re: r * r * (3 - 2 * r)
+      opacity: shown * re
+      visible: opacity > 0.001
+      scale: (0.4 + 0.6 * shown) * (0.5 + 0.5 * re)
+    }
+    FaceGlyph {
+      anchors.centerIn: parent
+      width: 56 * lock.pk; height: 56 * lock.pk
+      mode: lock.faceShown
+      opacity: lock.faceT
+      visible: opacity > 0.01
+      scale: 0.6 + 0.4 * lock.faceT
+    }
+
     // The dots. Every slot exists, so a new dot grows in from small and dim
     // while the others glide over to keep the row centred; on submit they
     // grey and drift off to the right as the pill closes behind them.
@@ -1008,7 +1076,7 @@ DesignBase {
       readonly property bool closing: lock.authenticatingPassword || lock.leaving
       property real drift: closing ? 26 * lock.pk : 0
       Behavior on drift { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-      opacity: closing ? 0 : 1
+      opacity: closing || lock.facePhase !== "idle" ? 0 : 1
       Behavior on opacity { NumberAnimation { duration: 170; easing.type: Easing.InQuad } }
       Repeater {
         model: 40
