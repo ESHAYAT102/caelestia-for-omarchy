@@ -283,8 +283,9 @@ DesignBase {
     id: colon
     Item {
       width: 60 * lock.k; height: 204 * lock.k
-      Rectangle { y: 51 * lock.k; width: parent.width; height: width; radius: width / 2; color: "#ffffff" }
-      Rectangle { y: 145 * lock.k; width: parent.width; height: width; radius: width / 2; color: "#ffffff" }
+      // Centred on the digits' height: two 60 dots with 34 between them.
+      Rectangle { y: 25 * lock.k; width: parent.width; height: width; radius: width / 2; color: "#ffffff" }
+      Rectangle { y: 119 * lock.k; width: parent.width; height: width; radius: width / 2; color: "#ffffff" }
     }
   }
   Component {
