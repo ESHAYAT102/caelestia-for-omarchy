@@ -385,10 +385,13 @@ DesignBase {
     property real lockedWidth: lock.lockedW
     Behavior on lockedWidth { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
     readonly property real s: lock.settle
-    width: lock.notchW + (pillBox.lockedWidth - lock.notchW) * s
-    height: lock.notchH + (lock.pillH1 - lock.notchH) * s
+    // Grows a little once you start typing, and back when it is empty again.
+    property real grow: lock.typed > 0 && !lock.authenticatingPassword && !lock.leaving ? 1 : 0
+    Behavior on grow { NumberAnimation { duration: 260; easing.type: Easing.OutBack; easing.overshoot: 1.6 } }
+    width: lock.notchW + (pillBox.lockedWidth + 12 * lock.k * grow - lock.notchW) * s
+    height: lock.notchH + (lock.pillH1 + 8 * lock.k * grow - lock.notchH) * s
     x: (lock.width - width) / 2 + nudge.x
-    y: lock.notchY + (lock.pillY1 - lock.notchY) * s
+    y: lock.notchY + (lock.pillY1 - 4 * lock.k * grow - lock.notchY) * s
 
     QtObject { id: nudge; property real x: 0 }
     SequentialAnimation {
@@ -489,8 +492,8 @@ DesignBase {
           id: dot
           required property int index
           readonly property bool on: index < dotRow.n
-          readonly property real pitch: 12 * lock.k
-          readonly property real d: 6 * lock.k
+          readonly property real pitch: (12 + 1.5 * pillBox.grow) * lock.k
+          readonly property real d: (6 + pillBox.grow) * lock.k
           width: d; height: d; radius: d / 2
           color: lock.cream
           y: (dotRow.height - d) / 2
