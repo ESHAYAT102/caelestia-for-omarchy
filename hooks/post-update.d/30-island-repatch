@@ -16,6 +16,9 @@ say() { printf '%s %s\n' "$(date '+%F %T')" "$*" >>"$log"; }
 
 say "post-update: patching the Island"
 [[ -f $patcher ]] && python3 "$patcher" "$plugin" "$src" >>"$log" 2>&1
+# Lock Designs updates drop the unlock hand-off the Pill lock screen uses.
+lockpatch="$HOME/.local/share/caelestia-shell/lock/patch-lock-designs.py"
+[[ -f $lockpatch ]] && python3 "$lockpatch" "$HOME/.config/omarchy/plugins/io.github.smoothpixels.lock-designs" >>"$log" 2>&1
 
 for attempt in 1 2 3; do
   # A stale compiled-QML cache can also leave old code running.

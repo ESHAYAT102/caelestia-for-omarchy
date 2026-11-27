@@ -187,8 +187,10 @@ install_payload "$ROOT/payload/island/ReminderView.qml" "$PREFIX/island/Reminder
 install_payload "$ROOT/payload/island/LyricsSection.qml" "$PREFIX/island/LyricsSection.qml"
 install_payload "$ROOT/payload/island/PluginPicker.qml" "$PREFIX/island/PluginPicker.qml"
 install_payload "$ROOT/payload/island/patch-island.py" "$PREFIX/island/patch-island.py" 755
-# Lock screen designs for the Lock Designs plugin (macOS, Aurora, Island,
+# Lock screen designs for the Lock Designs plugin (macOS, Pill, Aurora, Island,
 # Constellation, Glass). They go into its designs folder so the picker lists them.
+install_payload "$ROOT/payload/lock/patch-lock-designs.py" "$PREFIX/lock/patch-lock-designs.py" 755
+python3 "$PREFIX/lock/patch-lock-designs.py" "$HOME/.config/omarchy/plugins/io.github.smoothpixels.lock-designs" || true
 for design in "$ROOT"/payload/lock/*.qml; do
   install_payload "$design" "$PREFIX/lock/$(basename "$design")"
   if [[ -d $HOME/.config/omarchy/lock-designs ]]; then
