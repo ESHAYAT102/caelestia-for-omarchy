@@ -178,25 +178,59 @@ DesignBase {
       id: big
       anchors.centerIn: parent
       Repeater {
-        model: lock.timeText.split("")
+        // One slot per position (not per character), so a slot lives on
+        // while its digit changes and can animate the change.
+        model: lock.timeText.length
         delegate: Item {
           id: slot
-          required property string modelData
           required property int index
-          readonly property string next: index + 1 < lock.timeText.length ? lock.timeText.charAt(index + 1) : ""
+          readonly property string ch: lock.timeText.charAt(index)
+          readonly property string next: lock.timeText.charAt(index + 1)
           readonly property real gap: next === "" ? 0
-            : (modelData === ":" ? 18 : next === ":" ? 20 : (modelData === "1" || next === "1") ? 14 : 3) * lock.k
+            : (ch === ":" ? 18 : next === ":" ? 20 : (ch === "1" || next === "1") ? 14 : 3) * lock.k
           // The seconds sit in fixed slots, so the clock doesn't shift
           // sideways every time they tick.
           readonly property bool fixedSlot: index >= lock.timeText.length - 2
-          readonly property real slotW: fixedSlot ? 172 * lock.k : glyph.width
+          property real slotW: fixedSlot ? 172 * lock.k : cur.width
+          Behavior on slotW { enabled: !slot.fixedSlot; NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
           width: slotW + gap
           height: 204 * lock.k
+
+          // A change rolls: the old digit rises and fades out while the new
+          // one comes up from below, a touch small, and settles.
+          property string shown: ch
+          property string prev: ""
+          property real t: 1
+          readonly property real travel: 0.42 * height
+          onChChanged: {
+            if (ch === shown) return
+            prev = shown
+            shown = ch
+            roll.restart()
+          }
+          NumberAnimation {
+            id: roll
+            target: slot; property: "t"; from: 0; to: 1
+            duration: 520; easing.type: Easing.OutCubic
+          }
+          function glyphFor(c) { return c === "1" ? one : c === ":" ? colon : digit }
           Loader {
-            id: glyph
+            id: cur
             x: (slot.slotW - width) / 2
-            sourceComponent: slot.modelData === "1" ? one : slot.modelData === ":" ? colon : digit
-            onLoaded: if (item.ch !== undefined) item.ch = slot.modelData
+            y: slot.travel * (1 - slot.t)
+            opacity: Math.min(1, slot.t * 1.6)
+            scale: 0.88 + 0.12 * slot.t
+            sourceComponent: slot.glyphFor(slot.shown)
+            onLoaded: if (item.ch !== undefined) item.ch = Qt.binding(function() { return slot.shown })
+          }
+          Loader {
+            active: slot.t < 1 && slot.prev !== ""
+            x: (slot.slotW - width) / 2
+            y: -slot.travel * slot.t
+            opacity: Math.max(0, 1 - slot.t * 1.8)
+            scale: 1 - 0.12 * slot.t
+            sourceComponent: slot.glyphFor(slot.prev)
+            onLoaded: if (item.ch !== undefined) item.ch = Qt.binding(function() { return slot.prev })
           }
         }
       }
