@@ -12,6 +12,8 @@
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Shapes
+import Quickshell
+import Quickshell.Io
 import qs.Commons
 
 DesignBase {
@@ -38,27 +40,68 @@ DesignBase {
   readonly property color cream: "#e6e0d2"
   readonly property string timeText: {
     var h = lock.now.getHours()
-    if (lock.twelveHour) h = h % 12 === 0 ? 12 : h % 12
+    if (!lock.h24) h = h % 12 === 0 ? 12 : h % 12
     return h + ":" + Qt.formatDateTime(lock.now, "mm")
   }
   readonly property int typed: lock.passwordText.length
 
+  // The Island's own settings, so the lock starts from the notch exactly as
+  // it sits on the desktop (its clock, its font, notch or floating).
+  property var island: ({})
+  FileView {
+    path: Quickshell.env("HOME") + "/.config/omarchy/island.json"
+    printErrors: false
+    onLoaded: { try { lock.island = JSON.parse(text()) } catch (e) { lock.island = ({}) } }
+  }
+  readonly property bool notch: lock.island.notch !== false
+  readonly property bool h24: lock.island.clock24h === true
+  readonly property string islandFont: {
+    var mode = lock.island.textFontMode || "island"
+    var custom = String(lock.island.customFont || "").trim()
+    if (mode === "custom" && custom) return custom
+    if (mode === "omarchy") return Style.font.menuFamily || Style.font.family
+    return "Adwaita Sans"
+  }
+  readonly property real islandTextPx: Math.max(1, Math.round(15 * (lock.island.textScale > 0 ? lock.island.textScale : 1)))
+  readonly property string notchText: {
+    var en = Qt.locale("en_US")
+    var t = lock.h24 ? en.toString(lock.now, "HH:mm:ss")
+      : lock.island.clockAmPm === false ? en.toString(lock.now, "h:mm:ss")
+      : en.toString(lock.now, "h:mm:ss AP")
+    switch (lock.island.clockFormat) {
+    case "day": return en.toString(lock.now, "ddd") + " " + t
+    case "date": return en.toString(lock.now, "d MMM") + " " + t
+    case "short": return en.toString(lock.now, "ddd d MMM") + " " + t
+    case "weekday": return en.toString(lock.now, "dddd") + " " + t
+    case "full": return en.toString(lock.now, "dddd d MMMM") + " " + t
+    default: return t
+    }
+  }
+  // The Island draws at 0.7 of its own units.
+  readonly property real ui: 0.7
+  readonly property real notchH: (lock.notch ? 36 : 40) * ui
+  readonly property real notchY: lock.notch ? 0 : 8 * ui
+  readonly property real notchW: (100 + Math.max(0, Math.ceil(notchMetrics.advanceWidth) + 56 - 100) + 45) * ui
+  readonly property real notchRadius: lock.notch ? Math.min(notchH / 2, 16 * ui) : notchH / 2
+
   // Timed off the reference at 60 fps:
-  //   0-170 ms   the wallpaper dims
-  //   ~180 ms    the time leaves the pill, which drops and shrinks (~110 ms)
-  //   200-420 ms the clock grows from just under the pill to the middle
-  // and the reverse on unlock.
+  //   0-150 ms   the wallpaper dims
+  //   ~190 ms    the time leaves the notch, which drops into the pill (~140 ms)
+  //   210-430 ms the clock grows from just under the pill to the middle
+  // Unlock (also off the reference): the dots grey and drift off as the pill
+  // shrinks, the clock flies up into it, and it rises back into the notch.
   property real dim: 0      // 0 = desktop, 1 = dimmed
-  property real settle: 0   // 0 = pill at rest with the time, 1 = locked pill
+  property real settle: 0   // 0 = the notch, 1 = the locked pill
   property real fly: 0      // 0 = at the pill, 1 = big in the middle
   property bool flying: false
+  property bool leaving: false
   Component.onCompleted: intro.start()
   SequentialAnimation {
     id: intro
     PauseAnimation { duration: 40 }
     NumberAnimation { target: lock; property: "dim"; to: 1; duration: 150; easing.type: Easing.OutQuad }
     ParallelAnimation {
-      NumberAnimation { target: lock; property: "settle"; to: 1; duration: 140; easing.type: Easing.OutCubic }
+      NumberAnimation { target: lock; property: "settle"; to: 1; duration: 160; easing.type: Easing.OutCubic }
       SequentialAnimation {
         PauseAnimation { duration: 20 }
         ScriptAction { script: lock.flying = true }
@@ -66,14 +109,14 @@ DesignBase {
       }
     }
   }
-  // The unlock hand-off: everything runs backwards, then the host lets go.
-  onUnlockPlaybackChanged: if (unlockPlayback) { intro.stop(); lock.flying = true; outro.start() }
+  // The unlock hand-off: the host waits for unlockFinished().
+  onUnlockPlaybackChanged: if (unlockPlayback) { intro.stop(); lock.flying = true; lock.leaving = true; outro.start() }
   SequentialAnimation {
     id: outro
-    NumberAnimation { target: lock; property: "fly"; to: 0; duration: 200; easing.type: Easing.InCubic }
+    NumberAnimation { target: lock; property: "fly"; to: 0; duration: 170; easing.type: Easing.InCubic }
     ScriptAction { script: lock.flying = false }
     ParallelAnimation {
-      NumberAnimation { target: lock; property: "settle"; to: 0; duration: 140; easing.type: Easing.OutCubic }
+      NumberAnimation { target: lock; property: "settle"; to: 0; duration: 180; easing.type: Easing.InOutCubic }
       NumberAnimation { target: lock; property: "dim"; to: 0; duration: 220; easing.type: Easing.OutQuad }
     }
     ScriptAction { script: lock.unlockFinished() }
@@ -157,14 +200,26 @@ DesignBase {
   readonly property real thicken: 4.5 * k
   Component {
     id: one
-    Item {
-      width: 107 * lock.k; height: 204 * lock.k
-      Rectangle { x: 49 * lock.k; width: 58 * lock.k; height: parent.height; radius: width / 2; color: "#ffffff" }
-      Rectangle {
-        width: 109 * lock.k; height: 52 * lock.k; radius: height / 2
-        x: 50.5 * lock.k - width / 2; y: 39.5 * lock.k - height / 2
-        rotation: -21.6
-        color: "#ffffff"
+    // Traced from the reference, in its 1080p units: a 58 wide stem, flat on
+    // top with a rounded corner, a fully round foot, and a flag sloping up
+    // into the stem's top edge with a round end.
+    Shape {
+      readonly property real u: lock.k
+      width: 107 * u; height: 204 * u
+      preferredRendererType: Shape.CurveRenderer
+      ShapePath {
+        fillColor: "#ffffff"
+        strokeColor: "transparent"
+        startX: 49 * lock.k; startY: 54.2 * lock.k
+        PathLine { x: 33.5 * lock.k; y: 63.7 * lock.k }
+        PathArc { x: 10.5 * lock.k; y: 26.3 * lock.k; radiusX: 22 * lock.k; radiusY: 22 * lock.k; direction: PathArc.Clockwise }
+        PathLine { x: 38 * lock.k; y: 9.4 * lock.k }
+        PathQuad { x: 66 * lock.k; y: 0; controlX: 52 * lock.k; controlY: 0.3 * lock.k }
+        PathLine { x: 78 * lock.k; y: 0 }
+        PathArc { x: 107 * lock.k; y: 29 * lock.k; radiusX: 29 * lock.k; radiusY: 29 * lock.k; direction: PathArc.Clockwise }
+        PathLine { x: 107 * lock.k; y: 175 * lock.k }
+        PathArc { x: 49 * lock.k; y: 175 * lock.k; radiusX: 29 * lock.k; radiusY: 29 * lock.k; direction: PathArc.Clockwise }
+        PathLine { x: 49 * lock.k; y: 54.2 * lock.k }
       }
     }
   }
@@ -213,9 +268,11 @@ DesignBase {
     id: clock
     anchors.fill: parent
     visible: lock.flying
-    // Flying: from just under the pill, at about a seventh of the size.
-    readonly property real fromY: 88 * lock.k - lock.height / 2
-    readonly property real fromScale: 0.15
+    // Locking: it appears just under the pill at about a seventh of its size.
+    // Unlocking: it shrinks into the notch, where the notch's clock takes over.
+    readonly property real fromY: lock.leaving ? lock.notchY + lock.notchH / 2 - lock.height / 2 : 88 * lock.k - lock.height / 2
+    readonly property real fromScale: lock.leaving ? 0.06 : 0.15
+    opacity: lock.leaving ? Math.min(1, lock.fly * 4) : 1
     transform: [
       Scale {
         origin.x: clock.width / 2
@@ -249,12 +306,22 @@ DesignBase {
   }
 
   // ----- The pill -----
-  // At rest: 84x30 at the top with the time. Locked: 51x32 a little lower
-  // with a padlock, widening by 12 px a dot.
-  readonly property real pillY0: 15 * k
+  // Starts as the Island's notch (its size, its clock, square on top), drops
+  // into a 51x32 pill with a padlock; every character adds a 6 px dot and
+  // 12 px of width.
   readonly property real pillY1: 42 * k
-  readonly property real lockedW: Math.max(51, lock.authenticatingPassword ? 51 : 24 + 12 * Math.min(lock.typed, 40)) * k
-  readonly property real restW: Math.max(84 * k, restLabel.implicitWidth + 40 * k)
+  readonly property real pillH1: 32 * k
+  readonly property real lockedW: Math.max(51, (lock.authenticatingPassword || lock.leaving) ? 51 : 24 + 12 * Math.min(lock.typed, 40)) * k
+
+  TextMetrics {
+    id: notchMetrics
+    font.family: lock.islandFont
+    font.pixelSize: lock.islandTextPx
+    font.weight: Font.DemiBold
+    font.letterSpacing: lock.islandFont === "Adwaita Sans" ? lock.islandTextPx * (-0.0223 + 0.185 * Math.exp(-0.1745 * lock.islandTextPx)) : 0
+    font.features: { "tnum": 1, "case": 1 }
+    text: lock.notchText
+  }
 
   LockInput {
     id: field
@@ -267,21 +334,21 @@ DesignBase {
   Item {
     id: pillBox
     property real lockedWidth: lock.lockedW
-    Behavior on lockedWidth { SpringAnimation { spring: 5; damping: 0.38; mass: 0.6; epsilon: 0.25 } }
-    width: lock.restW + (pillBox.lockedWidth - lock.restW) * lock.settle
-    height: (30 + 2 * lock.settle) * lock.k
+    Behavior on lockedWidth { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+    readonly property real s: lock.settle
+    width: lock.notchW + (pillBox.lockedWidth - lock.notchW) * s
+    height: lock.notchH + (lock.pillH1 - lock.notchH) * s
     x: (lock.width - width) / 2 + nudge.x
-    y: lock.pillY0 + (lock.pillY1 - lock.pillY0) * lock.settle
+    y: lock.notchY + (lock.pillY1 - lock.notchY) * s
 
-    property real nudgeX: 0
     QtObject { id: nudge; property real x: 0 }
     SequentialAnimation {
       id: shake
-      NumberAnimation { target: nudge; property: "x"; from: 0; to: -12; duration: 50 }
-      NumberAnimation { target: nudge; property: "x"; from: -12; to: 10; duration: 70 }
-      NumberAnimation { target: nudge; property: "x"; from: 10; to: -6; duration: 60 }
-      NumberAnimation { target: nudge; property: "x"; from: -6; to: 3; duration: 50 }
-      NumberAnimation { target: nudge; property: "x"; from: 3; to: 0; duration: 40 }
+      NumberAnimation { target: nudge; property: "x"; from: 0; to: -12 * lock.k; duration: 50 }
+      NumberAnimation { target: nudge; property: "x"; from: -12 * lock.k; to: 10 * lock.k; duration: 70 }
+      NumberAnimation { target: nudge; property: "x"; from: 10 * lock.k; to: -6 * lock.k; duration: 60 }
+      NumberAnimation { target: nudge; property: "x"; from: -6 * lock.k; to: 3 * lock.k; duration: 50 }
+      NumberAnimation { target: nudge; property: "x"; from: 3 * lock.k; to: 0; duration: 40 }
     }
     Connections {
       target: lock
@@ -294,80 +361,99 @@ DesignBase {
       offset.y: 4 * lock.k
       blur: 18 * lock.k
       spread: 0
-      color: Qt.rgba(0, 0, 0, 0.45)
+      color: Qt.rgba(0, 0, 0, 0.45 * pillBox.s)
     }
     Rectangle {
       id: pill
       anchors.fill: parent
-      radius: height / 2
       color: "#000000"
-      clip: true
+      // Square on top while it is the notch, round all over as the pill.
+      topLeftRadius: (lock.notch ? 0 : lock.notchRadius) + (height / 2 - (lock.notch ? 0 : lock.notchRadius)) * pillBox.s
+      topRightRadius: topLeftRadius
+      bottomLeftRadius: lock.notchRadius + (height / 2 - lock.notchRadius) * pillBox.s
+      bottomRightRadius: bottomLeftRadius
+    }
 
-      // At rest: the time.
-      Text {
-        id: restLabel
-        anchors.centerIn: parent
-        text: lock.timeText
+    // The notch's clock, exactly as the Island draws it.
+    Text {
+      id: restLabel
+      anchors.centerIn: parent
+      text: lock.notchText
+      color: "#e6e6e6"
+      opacity: lock.flying ? 0 : Math.max(0, 1 - pillBox.s * 3)
+      visible: opacity > 0
+      scale: lock.ui
+      font: notchMetrics.font
+    }
+
+    // Locked, nothing typed: a padlock, which shrinks away at the first key.
+    Shape {
+      id: padlock
+      anchors.centerIn: parent
+      width: 11 * lock.k; height: 13 * lock.k
+      readonly property bool on: lock.typed === 0 && !lock.authenticatingPassword && !lock.leaving && pillBox.s > 0.6
+      opacity: on ? 1 : 0
+      scale: on ? 1 : 0.4
+      Behavior on opacity { NumberAnimation { duration: 90; easing.type: Easing.OutQuad } }
+      Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+      preferredRendererType: Shape.CurveRenderer
+      readonly property real sw: 1.3 * lock.k
+      ShapePath {
+        strokeColor: lock.cream
+        strokeWidth: padlock.sw
+        fillColor: "transparent"
+        capStyle: ShapePath.RoundCap
+        startX: 2.6 * lock.k; startY: 6 * lock.k
+        PathLine { x: 2.6 * lock.k; y: 3.9 * lock.k }
+        PathArc { x: 8.4 * lock.k; y: 3.9 * lock.k; radiusX: 2.9 * lock.k; radiusY: 2.9 * lock.k }
+        PathLine { x: 8.4 * lock.k; y: 6 * lock.k }
+      }
+      ShapePath {
+        strokeColor: lock.cream
+        strokeWidth: padlock.sw
+        fillColor: "transparent"
+        joinStyle: ShapePath.RoundJoin
+        PathRectangle { x: 0.65 * lock.k; y: 6 * lock.k; width: 9.7 * lock.k; height: 6.4 * lock.k; radius: 1.6 * lock.k }
+      }
+      Rectangle {
+        x: 4.6 * lock.k; y: 8.3 * lock.k
+        width: 1.8 * lock.k; height: width; radius: width / 2
         color: lock.cream
-        opacity: lock.flying ? 0 : 1 - lock.settle
-        visible: opacity > 0
-        font.family: lock.sans
-        font.pixelSize: Math.round(15 * lock.k)
-        font.weight: Font.DemiBold
-        font.features: { "tnum": 1 }
       }
+    }
 
-      // Locked, nothing typed: a padlock.
-      Shape {
-        id: padlock
-        anchors.centerIn: parent
-        width: 11 * lock.k; height: 13 * lock.k
-        opacity: lock.typed === 0 && !lock.authenticatingPassword ? Math.max(0, lock.settle * 2 - 1) : 0
-        Behavior on opacity { NumberAnimation { duration: 140 } }
-        preferredRendererType: Shape.CurveRenderer
-        readonly property real sw: 1.3 * lock.k
-        ShapePath {
-          strokeColor: lock.cream
-          strokeWidth: padlock.sw
-          fillColor: "transparent"
-          capStyle: ShapePath.RoundCap
-          // Shackle.
-          startX: 2.6 * lock.k; startY: 6 * lock.k
-          PathLine { x: 2.6 * lock.k; y: 3.9 * lock.k }
-          PathArc { x: 8.4 * lock.k; y: 3.9 * lock.k; radiusX: 2.9 * lock.k; radiusY: 2.9 * lock.k }
-          PathLine { x: 8.4 * lock.k; y: 6 * lock.k }
-        }
-        ShapePath {
-          strokeColor: lock.cream
-          strokeWidth: padlock.sw
-          fillColor: "transparent"
-          joinStyle: ShapePath.RoundJoin
-          // Body.
-          PathRectangle { x: 0.65 * lock.k; y: 6 * lock.k; width: 9.7 * lock.k; height: 6.4 * lock.k; radius: 1.6 * lock.k }
-        }
-        Rectangle {
-          x: 4.6 * lock.k; y: 8.3 * lock.k
-          width: 1.8 * lock.k; height: width; radius: width / 2
+    // The dots. Every slot exists, so a new dot grows in from small and dim
+    // while the others glide over to keep the row centred; on submit they
+    // grey and drift off to the right as the pill closes behind them.
+    Item {
+      id: dotRow
+      anchors.fill: parent
+      readonly property int n: Math.min(lock.typed, 40)
+      readonly property bool closing: lock.authenticatingPassword || lock.leaving
+      property real drift: closing ? 26 * lock.k : 0
+      Behavior on drift { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+      opacity: closing ? 0 : 1
+      Behavior on opacity { NumberAnimation { duration: 170; easing.type: Easing.InQuad } }
+      Repeater {
+        model: 40
+        delegate: Rectangle {
+          id: dot
+          required property int index
+          readonly property bool on: index < dotRow.n
+          readonly property real pitch: 12 * lock.k
+          readonly property real d: 6 * lock.k
+          width: d; height: d; radius: d / 2
           color: lock.cream
-        }
-      }
-
-      // Typing: a dot per character, the newest fading in.
-      Row {
-        id: dots
-        anchors.centerIn: parent
-        spacing: 6 * lock.k
-        opacity: lock.authenticatingPassword ? 0 : 1
-        Behavior on opacity { NumberAnimation { duration: 220 } }
-        Repeater {
-          model: Math.min(lock.typed, 40)
-          delegate: Rectangle {
-            width: 6 * lock.k; height: width; radius: width / 2
-            color: lock.cream
-            opacity: 0
-            Component.onCompleted: opacity = 1
-            Behavior on opacity { NumberAnimation { duration: 180 } }
-          }
+          y: (dotRow.height - d) / 2
+          // Slot position in a centred row of n dots; a dot leaving stays
+          // where the row's end was.
+          property real slotX: dotRow.width / 2 - (Math.max(dotRow.n, index + 1) - 1) * pitch / 2 + index * pitch - d / 2
+          x: slotX + dotRow.drift
+          Behavior on slotX { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+          opacity: on ? 1 : 0
+          scale: on ? 1 : 0.3
+          Behavior on opacity { NumberAnimation { duration: dot.on ? 110 : 90; easing.type: Easing.OutQuad } }
+          Behavior on scale { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
         }
       }
     }
