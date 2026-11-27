@@ -782,3 +782,69 @@ if os.path.isfile(clip_qml) and os.path.isfile(watch_qml):
       "    }\n", 1)
     w = w.replace("    watchChanges: true\n", "    watchChanges: true\n    atomicWrites: true\n", 1)
     write(watch_qml, w)
+
+# --- where the island is, for the lock screen ----------------------------------------
+# The Pill lock design starts its pill from the island exactly as it is when
+# locking (media, a download, an agent...), not from the bare clock. The lock
+# service asks for it over IPC just before it grabs the screen.
+if os.path.isfile(island_qml):
+  s = read(island_qml)
+  orig = s
+  if "property var caelestiaIslands" not in s:
+    s = s.replace("  readonly property real uiScale: 0.7\n",
+      "  readonly property real uiScale: 0.7\n"
+      "  // caelestia: each screen's island shape, for lockGeometry().\n"
+      "  property var caelestiaIslands: ({})\n", 1)
+  # An earlier version set the island's own Component.onCompleted, which it already has.
+  s = s.replace("          Component.onCompleted: root.caelestiaIslands[perScreen.modelData.name] = island\n", "")
+  if "root.caelestiaIslands[perScreen.modelData.name] = island" not in s:
+    s = s.replace("        Rectangle {\n          id: island\n",
+      "        Rectangle {\n          id: island\n"
+      "          Item { Component.onCompleted: root.caelestiaIslands[perScreen.modelData.name] = island }\n", 1)
+  # older lockGeometry without view/pill: replace it
+  s = s.replace("notch: !!root.settings.notch })\n", "notch: !!root.settings.notch,\n        view: root.view, pill: it.activePill ? String(it.activePill).split(\"(\")[0] : \"\", target: it.targetWidth * k })\n", 1)
+  if "function lockGeometry" not in s:
+    s = s.replace("    function showHistory(): string {",
+      "    // caelestia: the island's shape on screen right now, in screen pixels.\n"
+      "    function lockGeometry(): string {\n"
+      "      var it = root.caelestiaIslands[root.outputName]\n"
+      "      if (!it) return \"{}\"\n"
+      "      var a = it.mapToItem(null, 0, 0), b = it.mapToItem(null, it.width, it.height)\n"
+      "      var k = (b.x - a.x) / Math.max(1, it.width)\n"
+      "      return JSON.stringify({ screen: root.outputName, x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y,\n"
+      "        top: Math.max(0, it.topLeftRadius) * k, bottom: Math.max(0, it.radius) * k, notch: !!root.settings.notch,\n"
+      "        view: root.view, pill: it.activePill ? String(it.activePill).split(\"(\")[0] : \"\", target: it.targetWidth * k })\n"
+      "    }\n"
+      "    function showHistory(): string {", 1)
+  if s != orig:
+    write(island_qml, s)
+
+# --- a tighter resting pill ------------------------------------------------------------
+# In pill style (not the notch) the idle island hugged the clock loosely; it
+# now leaves an even margin either side of the time. The workspace pill's
+# minimum follows it. The notch keeps its width.
+if os.path.isfile(island_qml):
+  s = read(island_qml)
+  orig = s
+  # The time sits a full end-radius in from where each round end begins;
+  # tighter than that and the ends read as cut off.
+  s = s.replace("(root.settings.notch ? 45 : -8)  // restWider", "(root.settings.notch ? 45 : 16)  // restWider")
+  s = s.replace("(root.settings.notch ? 145 : 92) }", "(root.settings.notch ? 145 : 116) }")
+  s = s.replace("            : 100 + clockExtra + 45  // restWider\n",
+    "            : 100 + clockExtra + (root.settings.notch ? 45 : 16)  // restWider (caelestia: tighter as a pill)\n", 1)
+  s = s.replace('property: "restingWidth"; value: island.clockExtra + 145 }',
+    'property: "restingWidth"; value: island.clockExtra + (root.settings.notch ? 145 : 116) }', 1)
+  if s != orig:
+    write(island_qml, s)
+ws_qml = os.path.join(plugin, "components", "WorkspacePill.qml")
+if os.path.isfile(ws_qml):
+  s = read(ws_qml)
+  orig = s
+  s = s.replace("(host.settings.notch ? 42 : 18)", "(host.settings.notch ? 42 : 30)")
+  old = "  pillWidth: Math.max(host.workspaceIds.length * (slot + gap) + 42, host.restingWidth)\n"
+  if s != orig and old not in s:
+    write(ws_qml, s)
+  if old in s:
+    write(ws_qml, s.replace(old,
+      "  // caelestia: as a pill, the dots get the same snug margin as the clock.\n"
+      "  pillWidth: Math.max(host.workspaceIds.length * (slot + gap) + (host.settings.notch ? 42 : 30), host.restingWidth)\n", 1))

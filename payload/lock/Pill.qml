@@ -60,7 +60,12 @@ DesignBase {
   FileView {
     path: Quickshell.env("HOME") + "/.config/omarchy/island.json"
     printErrors: false
-    onLoaded: { try { lock.island = JSON.parse(text()) } catch (e) { lock.island = ({}) } }
+    // Read before the first frame: until it was, the island counted as the
+    // default notch style, and a black square-topped notch flashed at the top
+    // before the real (floating) island's shape took over.
+    blockLoading: true
+    onLoaded: { try { lock.island = JSON.parse(typeof text === "function" ? text() : __text) } catch (e) { lock.island = ({}) } lock.settingsRead = true }
+    onLoadFailed: lock.settingsRead = true
   }
   readonly property bool notch: lock.island.notch !== false
   readonly property bool h24: lock.island.clock24h === true
@@ -90,8 +95,46 @@ DesignBase {
   readonly property real ui: 0.7
   readonly property real notchH: (lock.notch ? 36 : 40) * ui
   readonly property real notchY: lock.notch ? 0 : 8 * ui
-  readonly property real notchW: (100 + Math.max(0, Math.ceil(notchMetrics.advanceWidth) + 56 - 100) + 45) * ui
+  readonly property real notchW: (100 + Math.max(0, Math.ceil(notchMetrics.advanceWidth) + 56 - 100) + (lock.notch ? 45 : 16)) * ui
   readonly property real notchRadius: lock.notch ? Math.min(notchH / 2, 16 * ui) : notchH / 2
+
+  // The island as it was when locking (busy with media, a download, an
+  // agent...), which the service records beside the desktop grab. The pill
+  // starts from that shape, with what it showed, instead of the bare clock.
+  property var islandShot: null
+  FileView {
+    path: lock.desktopPath ? lock.desktopPath.replace(/[^\/]+$/, "island.json") : ""
+    printErrors: false
+    blockLoading: true
+    onLoaded: {
+      try {
+        var g = JSON.parse(typeof text === "function" ? text() : __text)
+        var scr = lock.desktopPath.replace(/^.*\//, "").replace(/\.ppm$/, "").replace(/-\d+$/, "")
+        lock.islandShot = g && g.screen === scr && g.w > 4 && g.h > 4 && g.y + g.h > 2 ? g : null
+      } catch (e) { lock.islandShot = null }
+      lock.shotRead = true
+    }
+    onLoadFailed: lock.shotRead = true
+  }
+  // The pill only shows once it knows what it starts from: the island's style
+  // and, with a desktop grab, the island's shape in it. Before that it drew
+  // the default notch for a frame or two, a black box over the real island.
+  property bool settingsRead: false
+  property bool shotRead: false
+  property bool geometryTimedOut: false
+  Timer { interval: 400; running: true; onTriggered: lock.geometryTimedOut = true }
+  readonly property bool geometryReady: geometryTimedOut
+    || settingsRead && (shotRead || !desktopPath) && (desktopShot.status !== Image.Loading)
+  readonly property bool fromShot: islandShot !== null && hasDesktop
+  // Locking starts from the grabbed island; unlocking ends on the live one.
+  readonly property var endIsland: leaving && islandLive ? islandLive : fromShot ? islandShot : null
+  readonly property real startW: endIsland ? endIsland.w : notchW
+  readonly property real startH: endIsland ? endIsland.h : notchH
+  readonly property real startY: endIsland ? endIsland.y : notchY
+  readonly property real startTop: endIsland ? endIsland.top : (notch ? 0 : notchRadius)
+  readonly property real startBottom: endIsland ? endIsland.bottom : notchRadius
+  // Ending on the bare clock: draw it, as the island will.
+  readonly property bool endsAtRest: !endIsland || Math.abs(endIsland.w - notchW) < 2 && Math.abs(endIsland.h - notchH) < 2
 
   // Timed off the reference at 60 fps:
   //   0-150 ms   the wallpaper dims
@@ -104,22 +147,67 @@ DesignBase {
   property real fly: 0      // 0 = at the pill, 1 = big in the middle
   property bool flying: false
   property bool leaving: false
-  Component.onCompleted: intro.start()
+  // The desktop as it was the moment before locking (the service grabs it),
+  // which blurs and fades into the wallpaper before the pill drops.
+  property string desktopPath: ""
+  property real reveal: 0   // 0 = the desktop, 1 = the lock screen
+  readonly property bool hasDesktop: desktopShot.status === Image.Ready
+  // Start once the design is really on screen: it is built a few frames
+  // before the compositor shows the lock, and starting at creation skipped
+  // the first part of the animation. The fallback covers a window that never
+  // reports a frame.
+  property bool introStarted: false
+  onGeometryReadyChanged: if (geometryReady && introKick.pending) { introKick.pending = false; introKick.start() }
+  function startIntro() { if (!geometryReady) { introKick.pending = true; return }
+    if (!introStarted && !leaving) { introStarted = true; introFallback.stop(); intro.start() } }
+  Connections {
+    target: lock.Window.window
+    ignoreUnknownSignals: true
+    function onFrameSwapped() { if (!lock.introStarted) introKick.start() }
+  }
+  // One more frame after the first, so the surface is mapped and shown.
+  Timer { id: introKick; property bool pending: false; interval: 34; onTriggered: lock.startIntro() }
+  Timer { id: introFallback; interval: 500; running: true; onTriggered: lock.startIntro() }
   SequentialAnimation {
     id: intro
     PauseAnimation { duration: 40 }
-    NumberAnimation { target: lock; property: "dim"; to: 1; duration: 150; easing.type: Easing.OutQuad }
     ParallelAnimation {
-      NumberAnimation { target: lock; property: "settle"; to: 1; duration: 160; easing.type: Easing.OutCubic }
+      NumberAnimation { target: lock; property: "reveal"; to: 1; duration: lock.hasDesktop ? 850 : 0; easing.type: Easing.InOutCubic }
       SequentialAnimation {
-        PauseAnimation { duration: 20 }
-        ScriptAction { script: lock.flying = true }
-        NumberAnimation { target: lock; property: "fly"; to: 1; duration: 220; easing.type: Easing.OutCubic }
+        PauseAnimation { duration: lock.hasDesktop ? 480 : 0 }
+        NumberAnimation { target: lock; property: "dim"; to: 1; duration: 300; easing.type: Easing.InOutQuad }
+        ParallelAnimation {
+          NumberAnimation { target: lock; property: "settle"; to: 1; duration: 620; easing.type: Easing.InOutCubic }
+          SequentialAnimation {
+            PauseAnimation { duration: 320 }
+            ScriptAction { script: lock.flying = true }
+            NumberAnimation { target: lock; property: "fly"; to: 1; duration: 640; easing.type: Easing.InOutCubic }
+          }
+        }
       }
     }
   }
   // The unlock hand-off: the host waits for unlockFinished().
-  onUnlockPlaybackChanged: if (unlockPlayback) { intro.stop(); lock.flying = true; lock.leaving = true; outro.start() }
+  onUnlockPlaybackChanged: if (unlockPlayback) {
+    intro.stop(); lock.flying = true; lock.leaving = true
+    if (lock.hasDesktop) liveIsland.running = true
+    outro.start()
+  }
+  // The island keeps running under the lock; ask where it is now, so the pill
+  // ends on its current shape and the hand-off doesn't jump.
+  property var islandLive: null
+  Process {
+    id: liveIsland
+    command: ["omarchy-shell", "guilhermerisu.island", "lockGeometry"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try {
+          var g = JSON.parse(text)
+          lock.islandLive = g && g.w > 4 && g.h > 4 && g.y + g.h > 2 ? g : null
+        } catch (e) { lock.islandLive = null }
+      }
+    }
+  }
   SequentialAnimation {
     id: outro
     NumberAnimation { target: lock; property: "fly"; to: 0; duration: 170; easing.type: Easing.InCubic }
@@ -127,6 +215,7 @@ DesignBase {
     ParallelAnimation {
       NumberAnimation { target: lock; property: "settle"; to: 0; duration: 180; easing.type: Easing.InOutCubic }
       NumberAnimation { target: lock; property: "dim"; to: 0; duration: 220; easing.type: Easing.OutQuad }
+      NumberAnimation { target: lock; property: "reveal"; to: 0; duration: lock.hasDesktop ? 320 : 0; easing.type: Easing.InOutQuad }
     }
     ScriptAction { script: lock.unlockFinished() }
   }
@@ -138,6 +227,8 @@ DesignBase {
     anchors.fill: parent
     source: lock.loadBackground ? lock.fileUrl(lock.backgroundPath) : ""
     fillMode: Image.PreserveAspectCrop
+    // In the background: the grab is on screen meanwhile, and the desktop
+    // layers above fade their edges into the grab itself, not into this.
     asynchronous: true
     cache: false
     sourceSize.width: width
@@ -275,16 +366,16 @@ DesignBase {
       ShapePath {
         fillColor: "#ffffff"
         strokeColor: "transparent"
-        startX: 49 * lock.k; startY: 54.2 * lock.k
-        PathLine { x: 33.5 * lock.k; y: 63.7 * lock.k }
-        PathArc { x: 10.5 * lock.k; y: 26.3 * lock.k; radiusX: 22 * lock.k; radiusY: 22 * lock.k; direction: PathArc.Clockwise }
+        startX: 49 * lock.k; startY: 68.4 * lock.k
+        PathLine { x: 42.6 * lock.k; y: 72.3 * lock.k }
+        PathArc { x: 13.4 * lock.k; y: 24.5 * lock.k; radiusX: 28 * lock.k; radiusY: 28 * lock.k; direction: PathArc.Clockwise }
         PathLine { x: 38 * lock.k; y: 9.4 * lock.k }
         PathQuad { x: 66 * lock.k; y: 0; controlX: 52 * lock.k; controlY: 0.3 * lock.k }
         PathLine { x: 78 * lock.k; y: 0 }
         PathArc { x: 107 * lock.k; y: 29 * lock.k; radiusX: 29 * lock.k; radiusY: 29 * lock.k; direction: PathArc.Clockwise }
         PathLine { x: 107 * lock.k; y: 175 * lock.k }
         PathArc { x: 49 * lock.k; y: 175 * lock.k; radiusX: 29 * lock.k; radiusY: 29 * lock.k; direction: PathArc.Clockwise }
-        PathLine { x: 49 * lock.k; y: 54.2 * lock.k }
+        PathLine { x: 49 * lock.k; y: 68.4 * lock.k }
       }
     }
   }
@@ -333,12 +424,18 @@ DesignBase {
   Item {
     id: clock
     anchors.fill: parent
-    visible: lock.flying
+    // Drawn (all but invisibly) from the start, so the glass and shadow
+    // effects are already warm when it flies out; their first frame used to
+    // cost a dropped frame mid-morph.
+    visible: true
     // Locking: it appears just under the pill at about a seventh of its size.
     // Unlocking: it shrinks into the notch, where the notch's clock takes over.
-    readonly property real fromY: lock.leaving ? lock.notchY + lock.notchH / 2 - lock.height / 2 : 88 * lock.k - lock.height / 2
-    readonly property real fromScale: lock.leaving ? 0.06 : 0.15
-    opacity: lock.leaving ? Math.min(1, lock.fly * 4) : 1
+    // It comes out of (and goes back into) the middle of the pill, wherever
+    // the pill is at that moment, fading in so it never shows as a second
+    // copy of the notch's time.
+    readonly property real fromY: pillBox.y + pillBox.height / 2 - lock.height / 2
+    readonly property real fromScale: lock.leaving ? 0.06 : 0.08
+    opacity: !lock.flying ? 0.004 : Math.min(1, lock.fly * (lock.leaving ? 4 : 2.5))
     transform: [
       Scale {
         origin.x: clock.width / 2
@@ -683,13 +780,75 @@ DesignBase {
     }
   }
 
+  // ----- The desktop, going away -----
+  // Under the pill, so the notch in the grab and the real one line up.
+  Image {
+    id: desktopShot
+    anchors.fill: parent
+    // Shared with the lock surface, which shows the same grab until this
+    // design has drawn; every lock's grab has its own name.
+    source: lock.desktopPath ? lock.fileUrl(lock.desktopPath, -1) : ""
+    asynchronous: false
+    cache: true
+    visible: false
+  }
+  // The grab with the island painted over by the wallpaper behind it: the
+  // pill above stands in for the island, and blurring the grabbed one left a
+  // soft dark copy of it around the pill.
+  Item {
+    id: desktopClean
+    anchors.fill: parent
+    visible: false
+    Image { anchors.fill: parent; source: desktopShot.source; cache: true; asynchronous: false }
+    // Covered with the strip of desktop just below it, flipped, which is
+    // in the same grab and so there from the first frame (the wallpaper
+    // loads in the background and wasn't, for the first few frames).
+    Image {
+      readonly property var g: lock.islandShot
+      readonly property real pad: 16
+      readonly property real px: desktopShot.implicitWidth / Math.max(1, lock.width)
+      visible: g !== null
+      x: g ? g.x - pad : 0; y: g ? Math.max(0, g.y) - pad : 0
+      width: g ? g.w + 2 * pad : 0; height: g ? g.h + 2 * pad : 0
+      source: g ? desktopShot.source : ""
+      sourceClipRect: g ? Qt.rect(Math.max(0, Math.round(x * px)), Math.round((y + height) * px),
+        Math.round(width * px), Math.round(height * px)) : Qt.rect(0, 0, 0, 0)
+      mirrorVertically: true
+      fillMode: Image.Stretch
+      asynchronous: false
+      cache: true
+    }
+  }
+  // The blur fades to transparent at the screen edges; underneath, the same
+  // desktop unblurred, so those edges fade into it and not into black.
+  ShaderEffectSource {
+    anchors.fill: parent
+    sourceItem: desktopClean
+    visible: lock.hasDesktop && opacity > 0
+    opacity: Math.max(0, 1 - lock.reveal * 1.25)
+    scale: 1 + 0.035 * lock.reveal
+  }
+  MultiEffect {
+    anchors.fill: parent
+    source: desktopClean
+    visible: lock.hasDesktop && opacity > 0
+    opacity: 1 - lock.reveal
+    scale: 1 + 0.035 * lock.reveal
+    autoPaddingEnabled: false
+    blurEnabled: true
+    blurMax: 64
+    blur: Math.min(1, lock.reveal * 1.6)
+  }
+
   // ----- The pill -----
   // Starts as the Island's notch (its size, its clock, square on top), drops
   // into a 51x32 pill with a padlock; every character adds a 6 px dot and
   // 12 px of width.
+  // Everything in the pill is drawn this much larger than the reference.
+  readonly property real pk: k * 1.4
   readonly property real pillY1: 42 * k
-  readonly property real pillH1: 32 * k
-  readonly property real lockedW: Math.max(51, (lock.authenticatingPassword || lock.leaving) ? 51 : 24 + 12 * Math.min(lock.typed, 40)) * k
+  readonly property real pillH1: 32 * pk
+  readonly property real lockedW: Math.max(51, (lock.authenticatingPassword || lock.leaving) ? 51 : 24 + 12 * Math.min(lock.typed, 40)) * pk
 
   TextMetrics {
     id: notchMetrics
@@ -711,49 +870,81 @@ DesignBase {
 
   Item {
     id: pillBox
+    visible: lock.geometryReady
     property real lockedWidth: lock.lockedW
     Behavior on lockedWidth { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
     readonly property real s: lock.settle
     // Grows a little once you start typing, and back when it is empty again.
     property real grow: lock.typed > 0 && !lock.authenticatingPassword && !lock.leaving ? 1 : 0
     Behavior on grow { NumberAnimation { duration: 260; easing.type: Easing.OutBack; easing.overshoot: 1.6 } }
-    width: lock.notchW + (pillBox.lockedWidth + 12 * lock.k * grow - lock.notchW) * s
-    height: lock.notchH + (lock.pillH1 + 8 * lock.k * grow - lock.notchH) * s
+    width: lock.startW + (pillBox.lockedWidth + 12 * lock.pk * grow - lock.startW) * s
+    height: lock.startH + (lock.pillH1 + 8 * lock.pk * grow - lock.startH) * s
     x: (lock.width - width) / 2 + nudge.x
     // The top edge stays put; it grows downwards and sideways.
-    y: lock.notchY + (lock.pillY1 - lock.notchY) * s
+    y: lock.startY + (lock.pillY1 - lock.startY) * s
 
     QtObject { id: nudge; property real x: 0 }
     SequentialAnimation {
       id: shake
-      NumberAnimation { target: nudge; property: "x"; from: 0; to: -12 * lock.k; duration: 50 }
-      NumberAnimation { target: nudge; property: "x"; from: -12 * lock.k; to: 10 * lock.k; duration: 70 }
-      NumberAnimation { target: nudge; property: "x"; from: 10 * lock.k; to: -6 * lock.k; duration: 60 }
-      NumberAnimation { target: nudge; property: "x"; from: -6 * lock.k; to: 3 * lock.k; duration: 50 }
-      NumberAnimation { target: nudge; property: "x"; from: 3 * lock.k; to: 0; duration: 40 }
+      NumberAnimation { target: nudge; property: "x"; from: 0; to: -12 * lock.pk; duration: 50 }
+      NumberAnimation { target: nudge; property: "x"; from: -12 * lock.pk; to: 10 * lock.pk; duration: 70 }
+      NumberAnimation { target: nudge; property: "x"; from: 10 * lock.pk; to: -6 * lock.pk; duration: 60 }
+      NumberAnimation { target: nudge; property: "x"; from: -6 * lock.pk; to: 3 * lock.pk; duration: 50 }
+      NumberAnimation { target: nudge; property: "x"; from: 3 * lock.pk; to: 0; duration: 40 }
     }
     Connections {
       target: lock
       function onFailureMessageChanged() { if (lock.failureMessage.length > 0) shake.restart() }
     }
 
-    RectangularShadow {
-      anchors.fill: parent
-      radius: height / 2
-      offset.y: 4 * lock.k
-      blur: 18 * lock.k
-      spread: 0
-      color: Qt.rgba(0, 0, 0, 0.45 * pillBox.s)
-    }
     Rectangle {
       id: pill
       anchors.fill: parent
       color: "#000000"
       // Square on top while it is the notch, round all over as the pill.
-      topLeftRadius: (lock.notch ? 0 : lock.notchRadius) + (height / 2 - (lock.notch ? 0 : lock.notchRadius)) * pillBox.s
+      topLeftRadius: lock.startTop + (height / 2 - lock.startTop) * pillBox.s
       topRightRadius: topLeftRadius
-      bottomLeftRadius: lock.notchRadius + (height / 2 - lock.notchRadius) * pillBox.s
+      bottomLeftRadius: lock.startBottom + (height / 2 - lock.startBottom) * pillBox.s
       bottomRightRadius: bottomLeftRadius
+    }
+
+    // What the island showed when locking, cut from the desktop grab.
+    Item {
+      id: shotContent
+      visible: lock.fromShot && !lock.leaving && opacity > 0.001
+      anchors.centerIn: parent
+      width: lock.islandShot ? lock.islandShot.w : 0; height: lock.islandShot ? lock.islandShot.h : 0
+      readonly property real f: Math.min(1, pillBox.s * 3)
+      opacity: 1 - f * f * (3 - 2 * f)
+      scale: Math.min(1, pillBox.width / Math.max(1, width), pillBox.height / Math.max(1, height))
+      Image {
+        id: shotCrop
+        anchors.fill: parent
+        visible: false
+        readonly property real px: desktopShot.implicitWidth / Math.max(1, lock.width)
+        source: lock.fromShot ? desktopShot.source : ""
+        asynchronous: false
+        cache: false
+        sourceClipRect: lock.fromShot ? Qt.rect(Math.round(lock.islandShot.x * px), Math.max(0, Math.round(lock.islandShot.y * px)),
+          Math.round(lock.islandShot.w * px), Math.round(lock.islandShot.h * px)) : Qt.rect(0, 0, 0, 0)
+      }
+      Rectangle {
+        id: shotMask
+        anchors.fill: parent
+        visible: false
+        layer.enabled: true
+        color: "white"
+        topLeftRadius: lock.islandShot ? lock.islandShot.top : 0; topRightRadius: topLeftRadius
+        bottomLeftRadius: lock.islandShot ? lock.islandShot.bottom : 0; bottomRightRadius: bottomLeftRadius
+      }
+      MultiEffect {
+        anchors.fill: parent
+        source: shotCrop
+        maskEnabled: true
+        maskSource: shotMask
+        maskThresholdMin: 0.5
+        maskSpreadAtMin: 1.0
+      }
     }
 
     // The notch's clock, exactly as the Island draws it.
@@ -762,9 +953,10 @@ DesignBase {
       anchors.centerIn: parent
       text: lock.notchText
       color: "#e6e6e6"
-      opacity: lock.flying ? 0 : Math.max(0, 1 - pillBox.s * 3)
-      visible: opacity > 0
-      scale: lock.ui
+      readonly property real f: Math.min(1, pillBox.s * 3)
+      opacity: (lock.leaving ? lock.endsAtRest : !lock.fromShot) ? 1 - f * f * (3 - 2 * f) : 0
+      visible: opacity > 0.001
+      scale: lock.ui * (1 - 0.25 * f)
       font: notchMetrics.font
     }
 
@@ -772,34 +964,36 @@ DesignBase {
     Shape {
       id: padlock
       anchors.centerIn: parent
-      width: 11 * lock.k; height: 13 * lock.k
-      readonly property bool on: lock.typed === 0 && !lock.authenticatingPassword && !lock.leaving && pillBox.s > 0.6
-      opacity: on ? 1 : 0
-      scale: on ? 1 : 0.4
-      Behavior on opacity { NumberAnimation { duration: 90; easing.type: Easing.OutQuad } }
-      Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+      width: 11 * lock.pk; height: 13 * lock.pk
+      property real shown: lock.typed === 0 && !lock.authenticatingPassword && !lock.leaving ? 1 : 0
+      Behavior on shown { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+      readonly property real r: Math.max(0, Math.min(1, (pillBox.s - 0.45) / 0.55))
+      readonly property real re: r * r * (3 - 2 * r)
+      opacity: shown * re
+      visible: opacity > 0.001
+      scale: (0.4 + 0.6 * shown) * (0.5 + 0.5 * re)
       preferredRendererType: Shape.CurveRenderer
-      readonly property real sw: 1.3 * lock.k
+      readonly property real sw: 1.3 * lock.pk
       ShapePath {
         strokeColor: lock.cream
         strokeWidth: padlock.sw
         fillColor: "transparent"
         capStyle: ShapePath.RoundCap
-        startX: 2.6 * lock.k; startY: 6 * lock.k
-        PathLine { x: 2.6 * lock.k; y: 3.9 * lock.k }
-        PathArc { x: 8.4 * lock.k; y: 3.9 * lock.k; radiusX: 2.9 * lock.k; radiusY: 2.9 * lock.k }
-        PathLine { x: 8.4 * lock.k; y: 6 * lock.k }
+        startX: 2.6 * lock.pk; startY: 6 * lock.pk
+        PathLine { x: 2.6 * lock.pk; y: 3.9 * lock.pk }
+        PathArc { x: 8.4 * lock.pk; y: 3.9 * lock.pk; radiusX: 2.9 * lock.pk; radiusY: 2.9 * lock.pk }
+        PathLine { x: 8.4 * lock.pk; y: 6 * lock.pk }
       }
       ShapePath {
         strokeColor: lock.cream
         strokeWidth: padlock.sw
         fillColor: "transparent"
         joinStyle: ShapePath.RoundJoin
-        PathRectangle { x: 0.65 * lock.k; y: 6 * lock.k; width: 9.7 * lock.k; height: 6.4 * lock.k; radius: 1.6 * lock.k }
+        PathRectangle { x: 0.65 * lock.pk; y: 6 * lock.pk; width: 9.7 * lock.pk; height: 6.4 * lock.pk; radius: 1.6 * lock.pk }
       }
       Rectangle {
-        x: 4.6 * lock.k; y: 8.3 * lock.k
-        width: 1.8 * lock.k; height: width; radius: width / 2
+        x: 4.6 * lock.pk; y: 8.3 * lock.pk
+        width: 1.8 * lock.pk; height: width; radius: width / 2
         color: lock.cream
       }
     }
@@ -812,7 +1006,7 @@ DesignBase {
       anchors.fill: parent
       readonly property int n: Math.min(lock.typed, 40)
       readonly property bool closing: lock.authenticatingPassword || lock.leaving
-      property real drift: closing ? 26 * lock.k : 0
+      property real drift: closing ? 26 * lock.pk : 0
       Behavior on drift { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
       opacity: closing ? 0 : 1
       Behavior on opacity { NumberAnimation { duration: 170; easing.type: Easing.InQuad } }
@@ -822,8 +1016,8 @@ DesignBase {
           id: dot
           required property int index
           readonly property bool on: index < dotRow.n
-          readonly property real pitch: (12 + 1.5 * pillBox.grow) * lock.k
-          readonly property real d: (6 + pillBox.grow) * lock.k
+          readonly property real pitch: (12 + 1.5 * pillBox.grow) * lock.pk
+          readonly property real d: (6 + pillBox.grow) * lock.pk
           width: d; height: d; radius: d / 2
           color: lock.cream
           y: (dotRow.height - d) / 2

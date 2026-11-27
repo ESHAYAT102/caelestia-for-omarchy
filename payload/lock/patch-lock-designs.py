@@ -65,3 +65,182 @@ patch(os.path.join(plugin, "Service.qml"), [
      "        displayFont: root.displayFont\n        onPasswordTextEdited",
      "        displayFont: root.displayFont\n        unlockPlayback: root.unlockOutro\n        onUnlockFinished: root.finishUnlock()\n        onPasswordTextEdited"),
 ])
+
+# --- Lock-in from the desktop -------------------------------------------------
+# A lock surface can't see what is under it, so just before locking the service
+# grabs each output with grim into $XDG_RUNTIME_DIR/caelestia-lock (tmpfs, 0700)
+# and hands the design `desktopPath`, which it animates away from. The lock
+# never waits on the grab for more than 350 ms, and the files go on unlock.
+# The island's shape at that moment goes in island.json beside the grabs.
+SHOT_CMD_V1 = ('umask 077; d="$1"; shift; rm -rf "$d"; mkdir -p "$d"; '
+               'for o in "$@"; do grim -t ppm -o "$o" "$d/$o.ppm.part" && mv "$d/$o.ppm.part" "$d/$o.ppm" & done; wait')
+SHOT_CMD_V2 = ('umask 077; d="$1"; shift; rm -rf "$d"; mkdir -p "$d"; '
+            'omarchy-shell guilhermerisu.island lockGeometry >"$d/island.json" 2>/dev/null & '
+            'for o in "$@"; do grim -t ppm -o "$o" "$d/$o.ppm.part" && mv "$d/$o.ppm.part" "$d/$o.ppm" & done; wait')
+# Each lock's grabs get their own names, so images can be cached and shared
+# between the surface and the design without ever showing an old one.
+SHOT_CMD = ('umask 077; d="$1"; n="$2"; shift 2; rm -rf "$d"; mkdir -p "$d"; '
+            'omarchy-shell guilhermerisu.island lockGeometry >"$d/island.json" 2>/dev/null & '
+            'for o in "$@"; do grim -t ppm -o "$o" "$d/$o-$n.ppm.part" && mv "$d/$o-$n.ppm.part" "$d/$o-$n.ppm" & done; wait')
+
+patch(os.path.join(plugin, "LockHost.qml"), [
+    ("property string desktopPath",
+     "  property bool unlockPlayback: false  // caelestia: unlock hand-off\n",
+     "  property bool unlockPlayback: false  // caelestia: unlock hand-off\n"
+     "  property string desktopPath: \"\"  // caelestia: the desktop at lock time\n"),
+    ('"unlockPlayback", "desktopPath"',
+     '"displayFont", "unlockPlayback"]',
+     '"displayFont", "unlockPlayback", "desktopPath"]'),
+])
+
+patch(os.path.join(plugin, "Service.qml"), [
+    ("desktopShotDir",
+     "  function requestSessionLock() {\n",
+     "  // caelestia: the desktop as it was just before locking, for designs that\n"
+     "  // animate in from it. Private tmpfs, removed on unlock.\n"
+     "  readonly property string desktopShotDir: (Quickshell.env(\"XDG_RUNTIME_DIR\") || \"/tmp\") + \"/caelestia-lock\"\n"
+     "  property bool desktopShotTaken: false\n"
+     "  property bool desktopShotOk: false\n"
+     "  Process {\n"
+     "    id: desktopShotProc\n"
+     "    onExited: function(code) { if (!root.desktopShotTaken) root.desktopShotOk = code === 0; root.desktopShotDone() }\n"
+     "  }\n"
+     "  Timer { id: desktopShotGuard; interval: 350; onTriggered: root.desktopShotDone() }\n"
+     "  function desktopShotDone() {\n"
+     "    if (root.desktopShotTaken) return\n"
+     "    desktopShotGuard.stop()\n"
+     "    root.desktopShotTaken = true\n"
+     "    root.requestSessionLock()\n"
+     "  }\n"
+     "  function desktopShotFor(scr) {\n"
+     "    return root.desktopShotOk && scr ? root.desktopShotDir + \"/\" + scr.name + \".ppm\" : \"\"\n"
+     "  }\n"
+     "  function clearDesktopShot() {\n"
+     "    root.desktopShotTaken = false\n"
+     "    root.desktopShotOk = false\n"
+     "    Quickshell.execDetached([\"rm\", \"-rf\", root.desktopShotDir])\n"
+     "  }\n"
+     "  function requestSessionLock() {\n"),
+    ("if (!root.desktopShotTaken) {",
+     "    pendingSessionLock = false\n    pendingSessionLockTimer.stop()\n    sessionLock.locked = true\n",
+     "    if (!root.desktopShotTaken) {\n"
+     "      if (!desktopShotProc.running) {\n"
+     f"        desktopShotProc.command = [\"bash\", \"-c\", {SHOT_CMD_V1!r}, \"_\", root.desktopShotDir]\n"
+     "          .concat(Quickshell.screens.map(function(s) { return s.name }))\n"
+     "        desktopShotProc.running = true\n"
+     "        desktopShotGuard.restart()\n"
+     "      }\n"
+     "      return\n"
+     "    }\n"
+     "    pendingSessionLock = false\n    pendingSessionLockTimer.stop()\n    sessionLock.locked = true\n"),
+    ("root.desktopShotOk = false\n    lockRequested = true",
+     "    lockRequested = true\n    displayBlanked = false\n",
+     "    root.desktopShotTaken = false\n    root.desktopShotOk = false\n    lockRequested = true\n    displayBlanked = false\n"),
+    ("root.clearDesktopShot()\n    logEvent(\"unlocked\")",
+     "    sessionLock.locked = false\n    logEvent(\"unlocked\")\n",
+     "    sessionLock.locked = false\n    root.clearDesktopShot()\n    logEvent(\"unlocked\")\n"),
+    ("id: lockSurface",
+     "    WlSessionLockSurface {\n      color: Color.background\n",
+     "    WlSessionLockSurface {\n      id: lockSurface\n      color: Color.background\n"),
+    ("desktopPath: root.desktopShotFor",
+     "        unlockPlayback: root.unlockOutro\n",
+     "        unlockPlayback: root.unlockOutro\n        desktopPath: root.desktopShotFor(lockSurface.screen)\n"),
+])
+patch(os.path.join(plugin, "Service.qml"), [
+    ("lockGeometry", repr(SHOT_CMD_V1), repr(SHOT_CMD_V2)),
+])
+
+# Named grabs, and the grab shown on the lock surface while the design loads
+# (before, the surface's plain background flashed for a few frames).
+patch(os.path.join(plugin, "Service.qml"), [
+    ("desktopShotSerial", repr(SHOT_CMD_V2) + ', "_", root.desktopShotDir]',
+     repr(SHOT_CMD) + ', "_", root.desktopShotDir, root.nextDesktopShotSerial()]'),
+    ("function nextDesktopShotSerial",
+     "  function desktopShotFor(scr) {\n"
+     "    return root.desktopShotOk && scr ? root.desktopShotDir + \"/\" + scr.name + \".ppm\" : \"\"\n",
+     "  property double desktopShotSerial: 0\n"
+     "  function nextDesktopShotSerial() { root.desktopShotSerial = Date.now(); return String(root.desktopShotSerial) }\n"
+     "  function desktopShotFor(scr) {\n"
+     "    return root.desktopShotOk && scr ? root.desktopShotDir + \"/\" + scr.name + \"-\" + root.desktopShotSerial + \".ppm\" : \"\"\n"),
+    ("id: lockHost",
+     "      LockHost {\n        anchors.fill: parent\n",
+     "      // caelestia: the desktop grab, until the design has drawn.\n"
+     "      Image {\n"
+     "        anchors.fill: parent\n"
+     "        visible: !lockHost.ready\n"
+     "        source: lockHost.desktopPath ? \"file://\" + lockHost.desktopPath : \"\"\n"
+     "        asynchronous: false\n"
+     "        cache: true\n"
+     "      }\n"
+     "      LockHost {\n        id: lockHost\n        anchors.fill: parent\n"),
+])
+
+# Show the grab first, then build the design. Building it (and drawing its
+# first frame) takes over half a second, and until the lock surface has drawn,
+# the live desktop stays on screen: a video kept playing, then the grab, older
+# by all that time, came up and it jumped back. Now the surface's first frame
+# is the grab alone (a few ms old), and the design is built behind it. The
+# grab sits above LockHost's own fallback screen while the design loads, but
+# never once a design has failed to load.
+OLD_GRAB_IMAGE = (
+    "      // caelestia: the desktop grab, until the design has drawn.\n"
+    "      Image {\n"
+    "        anchors.fill: parent\n"
+    "        visible: !lockHost.ready\n"
+    "        source: lockHost.desktopPath ? \"file://\" + lockHost.desktopPath : \"\"\n"
+    "        asynchronous: false\n"
+    "        cache: true\n"
+    "      }\n")
+NEW_GRAB_IMAGE = (
+    "      // caelestia: the desktop grab, shown first and until the design has drawn.\n"
+    "      property string grabShownFor: \"\"\n"
+    "      readonly property bool designMayLoad: !lockHost.desktopPath || grabShownFor === lockHost.desktopPath\n"
+    "      Image {\n"
+    "        id: lockGrab\n"
+    "        anchors.fill: parent\n"
+    "        z: 1\n"
+    "        visible: !lockHost.ready && lockHost.loadError.length === 0 && !lockGrabGuard.expired\n"
+    "        source: lockHost.desktopPath ? \"file://\" + lockHost.desktopPath : \"\"\n"
+    "        asynchronous: false\n"
+    "        cache: true\n"
+    "        Connections {\n"
+    "          target: lockGrab.Window.window\n"
+    "          ignoreUnknownSignals: true\n"
+    "          function onFrameSwapped() { if (lockGrab.status === Image.Ready) lockSurface.grabShownFor = lockHost.desktopPath }\n"
+    "        }\n"
+    "        // Never hold the design back for long, nor cover a design that never shows.\n"
+    "        Timer { interval: 150; running: lockHost.desktopPath.length > 0; onTriggered: lockSurface.grabShownFor = lockHost.desktopPath }\n"
+    "        Timer { id: lockGrabGuard; property bool expired: false; interval: 4000; running: lockHost.desktopPath.length > 0; onRunningChanged: if (running) expired = false; onTriggered: expired = true }\n"
+    "      }\n")
+patch(os.path.join(plugin, "Service.qml"), [
+    ("grabShownFor", OLD_GRAB_IMAGE, NEW_GRAB_IMAGE),
+    ("designPath: lockSurface.designMayLoad",
+     "        designPath: root.activeDesignPath\n        fallbackPath: root.fallbackDesignPath\n        backgroundPath",
+     "        designPath: lockSurface.designMayLoad ? root.activeDesignPath : \"\"\n        fallbackPath: root.fallbackDesignPath\n        backgroundPath"),
+])
+patch(os.path.join(plugin, "Service.qml"), [
+    ("onRunningChanged: if (running) expired = false",
+     "running: lockHost.desktopPath.length > 0; onTriggered: expired = true }",
+     "running: lockHost.desktopPath.length > 0; onRunningChanged: if (running) expired = false; onTriggered: expired = true }"),
+])
+
+# Lock straight away. The stock service always waited 500 ms for the screens
+# to settle before locking, for monitors coming and going (lid, suspend,
+# hotplug); on an ordinary SUPER + L that was half a second of the desktop
+# still moving before the lock, and the grab (taken at the end of it) no
+# longer matched the moment the key was pressed. Now it only waits when the
+# screens changed in the last 1.5 s.
+patch(os.path.join(plugin, "Service.qml"), [
+    ("lastScreensChangeAt",
+     "  function queueSessionLock() {\n    pendingSessionLock = true\n",
+     "  property double lastScreensChangeAt: 0  // caelestia\n"
+     "  function queueSessionLock() {\n    pendingSessionLock = true\n"
+     "    if (Date.now() - root.lastScreensChangeAt > 1500 && hasRealScreen()) {\n"
+     "      root.requestSessionLock()\n"
+     "      if (!pendingSessionLockTimer.running) pendingSessionLockTimer.start()\n"
+     "      return\n"
+     "    }\n"),
+    ("root.lastScreensChangeAt = Date.now()",
+     "    function onScreensChanged() {\n      root.requestSessionLock()\n",
+     "    function onScreensChanged() {\n      root.lastScreensChangeAt = Date.now()\n      root.requestSessionLock()\n"),
+])
