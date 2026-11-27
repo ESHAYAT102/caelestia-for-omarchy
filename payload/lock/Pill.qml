@@ -197,12 +197,10 @@ DesignBase {
           readonly property string ch: lock.timeText.charAt(index)
           readonly property string next: lock.timeText.charAt(index + 1)
           readonly property real gap: next === "" ? 0
-            : (ch === ":" ? 18 : next === ":" ? 20 : (ch === "1" || next === "1") ? 14 : 3) * lock.k
-          // The seconds sit in fixed slots, so the clock doesn't shift
-          // sideways every time they tick.
-          readonly property bool fixedSlot: index >= lock.timeText.length - 2
-          property real slotW: fixedSlot ? 172 * lock.k : cur.width
-          Behavior on slotW { enabled: !slot.fixedSlot; NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
+            : (ch === ":" ? 18 : next === ":" ? 20 : 3) * lock.k
+          // Every digit sits in the same fixed slot (the colons in their
+          // own), so a narrow 1 never moves the clock sideways.
+          readonly property real slotW: ch === ":" ? 60 * lock.k : 172 * lock.k
           width: slotW + gap
           height: 204 * lock.k
 
