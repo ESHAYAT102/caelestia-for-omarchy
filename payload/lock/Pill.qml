@@ -391,7 +391,8 @@ DesignBase {
     width: lock.notchW + (pillBox.lockedWidth + 12 * lock.k * grow - lock.notchW) * s
     height: lock.notchH + (lock.pillH1 + 8 * lock.k * grow - lock.notchH) * s
     x: (lock.width - width) / 2 + nudge.x
-    y: lock.notchY + (lock.pillY1 - 4 * lock.k * grow - lock.notchY) * s
+    // The top edge stays put; it grows downwards and sideways.
+    y: lock.notchY + (lock.pillY1 - lock.notchY) * s
 
     QtObject { id: nudge; property real x: 0 }
     SequentialAnimation {
