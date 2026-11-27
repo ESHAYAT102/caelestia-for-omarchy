@@ -14,6 +14,7 @@ import QtQuick.Effects
 import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.Mpris
 import qs.Commons
 
 DesignBase {
@@ -367,6 +368,250 @@ DesignBase {
       maskSource: digitsTex
       maskThresholdMin: 0.5
       maskSpreadAtMin: 1.0
+    }
+  }
+
+  // ----- Now playing -----
+  // A black pill like the notch and the password pill, at the bottom centre:
+  // the cover, title and artist in the cream of the pill's dots, rounded
+  // controls and a hairline of progress. It rises in with the lock and drops
+  // away on unlock; it is only there while something plays (or is paused).
+  readonly property var player: {
+    var list = Mpris.players.values
+    var best = null
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i]
+      if (!p || !p.trackTitle) continue
+      if (p.isPlaying) return p
+      if (!best) best = p
+    }
+    return best
+  }
+  readonly property string symbols: Qt.fontFamilies().indexOf("Material Symbols Rounded") !== -1 ? "Material Symbols Rounded" : ""
+
+  Item {
+    id: media
+    readonly property real u: lock.k
+    readonly property bool present: !!lock.player
+    width: 460 * u
+    height: 84 * u
+    anchors.horizontalCenter: parent.horizontalCenter
+    // In from below with the lock, out again on unlock.
+    readonly property real show: present ? Math.max(0, lock.settle * (lock.leaving ? lock.fly : 1)) : 0
+    y: lock.height - height - 48 * u + (1 - show) * 40 * u
+    opacity: show
+    visible: opacity > 0.01
+
+    RectangularShadow {
+      anchors.fill: parent
+      radius: height / 2
+      offset.y: 6 * media.u
+      blur: 28 * media.u
+      color: Qt.rgba(0, 0, 0, 0.45)
+    }
+    Rectangle {
+      anchors.fill: parent
+      radius: height / 2
+      color: "#000000"
+    }
+
+    // Cover: round, like everything else here.
+    Item {
+      id: cover
+      x: 14 * media.u
+      anchors.verticalCenter: parent.verticalCenter
+      width: 56 * media.u; height: width
+      Rectangle {
+        anchors.fill: parent
+        radius: width / 2
+        color: Qt.rgba(0.9, 0.88, 0.82, 0.12)
+      }
+      Image {
+        id: art
+        anchors.fill: parent
+        source: lock.player ? lock.player.trackArtUrl || "" : ""
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
+        sourceSize.width: 160; sourceSize.height: 160
+        visible: false
+      }
+      Rectangle { id: artMask; anchors.fill: parent; radius: width / 2; visible: false; layer.enabled: true }
+      MultiEffect {
+        anchors.fill: parent
+        source: art
+        maskEnabled: true
+        maskSource: artMask
+        maskThresholdMin: 0.5
+        maskSpreadAtMin: 1.0
+        opacity: art.status === Image.Ready ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 200 } }
+      }
+      Text {
+        anchors.centerIn: parent
+        visible: art.status !== Image.Ready
+        text: "music_note"
+        color: lock.cream
+        opacity: 0.7
+        font.family: lock.symbols
+        font.pixelSize: 26 * media.u
+      }
+    }
+
+    // Title, artist and a hairline of progress.
+    Item {
+      anchors.left: cover.right
+      anchors.leftMargin: 14 * media.u
+      anchors.right: controls.left
+      anchors.rightMargin: 12 * media.u
+      anchors.verticalCenter: parent.verticalCenter
+      height: 50 * media.u
+      Text {
+        id: title
+        width: parent.width
+        text: lock.player ? lock.player.trackTitle : ""
+        elide: Text.ElideRight
+        color: lock.cream
+        font.family: lock.sans
+        font.pixelSize: Math.round(17 * media.u)
+        font.weight: Font.DemiBold
+      }
+      Text {
+        anchors.top: title.bottom
+        anchors.topMargin: 1 * media.u
+        width: parent.width
+        text: lock.player ? (lock.player.trackArtist || lock.player.identity || "") : ""
+        elide: Text.ElideRight
+        color: lock.cream
+        opacity: 0.55
+        font.family: lock.sans
+        font.pixelSize: Math.round(14 * media.u)
+        font.weight: Font.Medium
+      }
+      Rectangle {
+        id: track
+        anchors.bottom: parent.bottom
+        width: parent.width
+        height: 3 * media.u
+        radius: height / 2
+        color: Qt.rgba(0.9, 0.88, 0.82, 0.18)
+        visible: !!lock.player && lock.player.length > 0
+        Rectangle {
+          height: parent.height
+          radius: height / 2
+          color: lock.cream
+          width: lock.player && lock.player.length > 0
+            ? parent.width * Math.max(0, Math.min(1, lock.player.position / lock.player.length)) : 0
+          Behavior on width { NumberAnimation { duration: 900; easing.type: Easing.Linear } }
+        }
+        // MPRIS only reports the position when asked.
+        Timer {
+          interval: 1000; repeat: true
+          running: media.visible && !!lock.player && lock.player.isPlaying && lock.videoPlaying
+          onTriggered: if (lock.player) lock.player.positionChanged()
+        }
+      }
+    }
+
+    // Previous, play/pause, next.
+    Row {
+      id: controls
+      anchors.right: parent.right
+      anchors.rightMargin: 16 * media.u
+      anchors.verticalCenter: parent.verticalCenter
+      spacing: 2 * media.u
+      Repeater {
+        model: [
+          { glyph: "skip_previous", act: "prev", size: 26 },
+          { glyph: lock.player && lock.player.isPlaying ? "pause" : "play_arrow", act: "play", size: 34 },
+          { glyph: "skip_next", act: "next", size: 26 }
+        ]
+        delegate: Item {
+          id: button
+          required property var modelData
+          width: 48 * media.u; height: 48 * media.u
+          Rectangle {
+            anchors.centerIn: parent
+            width: parent.width; height: width; radius: width / 2
+            color: lock.cream
+            opacity: tap.pressed ? 0.16 : tap.containsMouse ? 0.08 : 0
+            Behavior on opacity { NumberAnimation { duration: 120 } }
+          }
+          // Solid, rounded glyphs drawn here (a rounded triangle is a
+          // triangle with a fat round-joined outline in the same colour).
+          Item {
+            id: glyph
+            anchors.centerIn: parent
+            readonly property real g: button.modelData.size * media.u
+            readonly property real r: 2.2 * media.u
+            width: g; height: g
+            scale: tap.pressed ? 0.86 : 1
+            Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutBack } }
+            // play
+            Shape {
+              anchors.fill: parent
+              visible: button.modelData.glyph === "play_arrow"
+              preferredRendererType: Shape.CurveRenderer
+              ShapePath {
+                fillColor: lock.cream; strokeColor: lock.cream
+                strokeWidth: glyph.r * 2; joinStyle: ShapePath.RoundJoin
+                startX: glyph.g * 0.34; startY: glyph.g * 0.24
+                PathLine { x: glyph.g * 0.76; y: glyph.g * 0.5 }
+                PathLine { x: glyph.g * 0.34; y: glyph.g * 0.76 }
+                PathLine { x: glyph.g * 0.34; y: glyph.g * 0.24 }
+              }
+            }
+            // pause
+            Repeater {
+              model: button.modelData.glyph === "pause" ? 2 : 0
+              delegate: Rectangle {
+                required property int index
+                x: glyph.g * (index === 0 ? 0.3 : 0.56); y: glyph.g * 0.24
+                width: glyph.g * 0.14; height: glyph.g * 0.52
+                radius: width / 2
+                color: lock.cream
+              }
+            }
+            // previous / next: a triangle and a bar
+            Shape {
+              anchors.fill: parent
+              visible: button.modelData.act !== "play"
+              preferredRendererType: Shape.CurveRenderer
+              transform: Scale { origin.x: glyph.g / 2; xScale: button.modelData.act === "prev" ? -1 : 1 }
+              ShapePath {
+                fillColor: lock.cream; strokeColor: lock.cream
+                strokeWidth: glyph.r * 2; joinStyle: ShapePath.RoundJoin
+                startX: glyph.g * 0.3; startY: glyph.g * 0.3
+                PathLine { x: glyph.g * 0.6; y: glyph.g * 0.5 }
+                PathLine { x: glyph.g * 0.3; y: glyph.g * 0.7 }
+                PathLine { x: glyph.g * 0.3; y: glyph.g * 0.3 }
+              }
+            }
+            Rectangle {
+              visible: button.modelData.act !== "play"
+              x: button.modelData.act === "prev" ? glyph.g * 0.24 : glyph.g * 0.66
+              y: glyph.g * 0.27
+              width: glyph.g * 0.1; height: glyph.g * 0.46
+              radius: width / 2
+              color: lock.cream
+            }
+          }
+          MouseArea {
+            id: tap
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+              var p = lock.player
+              if (p) {
+                if (button.modelData.act === "play") p.togglePlaying()
+                else if (button.modelData.act === "next") p.next()
+                else p.previous()
+              }
+              lock.forcePasswordFocus()
+            }
+          }
+        }
+      }
     }
   }
 
