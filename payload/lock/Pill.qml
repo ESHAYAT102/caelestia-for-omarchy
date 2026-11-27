@@ -494,35 +494,65 @@ DesignBase {
         height: 3 * media.u
         radius: height / 2
         color: Qt.rgba(0.9, 0.88, 0.82, 0.18)
-        visible: !!lock.player && lock.player.length > 0
+        visible: !!lock.player
         Rectangle {
           height: parent.height
           radius: height / 2
           color: lock.cream
-          // Only drawn once the position has been read fresh: the cached one
-          // can be from long ago (or another track), which showed it full.
-          readonly property real frac: track.fresh && lock.player && lock.player.length > 0
-            ? Math.max(0, Math.min(1, lock.player.position / lock.player.length)) : 0
+          // Only drawn once the position has been read from the player
+          // itself; until then nothing, never a stale full line.
+          readonly property real frac: track.fresh && track.length > 0
+            ? Math.max(0, Math.min(1, track.livePos / track.length)) : 0
           width: parent.width * frac
-          // Glide between the once-a-second updates, but jump on a seek.
           Behavior on width {
             enabled: track.smooth
-            NumberAnimation { duration: 1000; easing.type: Easing.Linear }
+            NumberAnimation { duration: 500; easing.type: Easing.Linear }
           }
         }
-        // MPRIS only reports the position when asked: ask straight away
-        // (and whenever the player or track changes), then every second.
+        // The shell's cached MPRIS position goes stale in a long-running
+        // shell (the line showed full until a pause/play refreshed it), so
+        // the position is read straight from the player over D-Bus: when
+        // the line appears, on play/pause and track changes, and every few
+        // seconds; in between it counts forward locally while playing.
         property bool fresh: false
         property bool smooth: false
-        property real lastFrac: 0
+        property real basePos: 0      // seconds, as read
+        property real length: 0       // seconds, as read
+        property double baseAt: 0     // when it was read
+        property double tick: Date.now()
+        readonly property real livePos: basePos
+          + (lock.player && lock.player.isPlaying ? Math.max(0, (tick - baseAt) / 1000) * (lock.player.rate || 1) : 0)
+        Process {
+          id: posQuery
+          stdout: StdioCollector {
+            onStreamFinished: {
+              // Line 1: the Position property; line 2: Metadata as JSON.
+              var lines = String(text).split("\n")
+              var m = /x\s+(-?\d+)/.exec(lines[0] || "")
+              if (!m) return
+              var pos = Number(m[1]) / 1e6
+              try {
+                var md = JSON.parse(lines[1] || "{}").data || {}
+                var len = md["mpris:length"] ? Number(md["mpris:length"].data) / 1e6 : 0
+                track.length = len > 0 ? len : (lock.player ? lock.player.length : 0)
+              } catch (e) { track.length = lock.player ? lock.player.length : 0 }
+              var prev = track.fresh ? track.livePos : -1
+              track.smooth = track.fresh && Math.abs(pos - prev) < 2
+              track.basePos = pos
+              track.baseAt = Date.now()
+              track.tick = track.baseAt
+              track.fresh = true
+            }
+          }
+        }
         function refresh() {
-          if (!lock.player) { fresh = false; return }
-          lock.player.positionChanged()
-          var f = lock.player.length > 0 ? lock.player.position / lock.player.length : 0
-          // A jump (new track, seek, first read) snaps; normal play glides.
-          smooth = fresh && Math.abs(f - lastFrac) < 0.05
-          lastFrac = f
-          fresh = true
+          if (!lock.player || !lock.player.dbusName) { fresh = false; return }
+          if (posQuery.running) return
+          posQuery.command = ["bash", "-c",
+            'busctl --user get-property "$1" /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player Position; ' +
+            'busctl --user --json=short get-property "$1" /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player Metadata',
+            "_", String(lock.player.dbusName)]
+          posQuery.running = true
         }
         Connections {
           target: lock
@@ -534,9 +564,16 @@ DesignBase {
           function onTrackTitleChanged() { track.fresh = false; track.refresh() }
           function onIsPlayingChanged() { track.refresh() }
         }
+        onVisibleChanged: if (visible) refresh()
         Component.onCompleted: refresh()
+        // Count forward between reads; re-read every few seconds.
         Timer {
-          interval: 1000; repeat: true; triggeredOnStart: true
+          interval: 500; repeat: true
+          running: media.visible && !!lock.player && lock.player.isPlaying && lock.videoPlaying
+          onTriggered: track.tick = Date.now()
+        }
+        Timer {
+          interval: 4000; repeat: true; triggeredOnStart: true
           running: media.visible && !!lock.player && lock.videoPlaying
           onTriggered: track.refresh()
         }
