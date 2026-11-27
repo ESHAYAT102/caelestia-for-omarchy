@@ -206,11 +206,18 @@ DesignBase {
           width: slotW + gap
           height: 204 * lock.k
 
-          // A change rolls: the old digit rises and fades out while the new
+          // A change rolls: the old digit rises and fades out, then the new
           // one comes up from below, a touch small, and settles.
           property string shown: ch
           property string prev: ""
           property real t: 1
+          // Two phases that never overlap, so the two digits are never on
+          // screen together: the old one rises and is gone by 40%, the new
+          // one only starts coming up from below after that.
+          readonly property real outP: Math.min(1, t / 0.4)
+          readonly property real outE: outP * outP
+          readonly property real inP: Math.max(0, (t - 0.42) / 0.58)
+          readonly property real inE: 1 - Math.pow(1 - inP, 3)
           readonly property real travel: 0.42 * height
           onChChanged: {
             if (ch === shown) return
@@ -221,24 +228,24 @@ DesignBase {
           NumberAnimation {
             id: roll
             target: slot; property: "t"; from: 0; to: 1
-            duration: 520; easing.type: Easing.OutCubic
+            duration: 560; easing.type: Easing.Linear
           }
           function glyphFor(c) { return c === "1" ? one : c === ":" ? colon : digit }
           Loader {
             id: cur
             x: (slot.slotW - width) / 2
-            y: slot.travel * (1 - slot.t)
-            opacity: Math.min(1, slot.t * 1.6)
-            scale: 0.88 + 0.12 * slot.t
+            y: slot.travel * (1 - slot.inE)
+            opacity: slot.inP
+            scale: 0.88 + 0.12 * slot.inE
             sourceComponent: slot.glyphFor(slot.shown)
             onLoaded: if (item.ch !== undefined) item.ch = Qt.binding(function() { return slot.shown })
           }
           Loader {
             active: slot.t < 1 && slot.prev !== ""
             x: (slot.slotW - width) / 2
-            y: -slot.travel * slot.t
-            opacity: Math.max(0, 1 - slot.t * 1.8)
-            scale: 1 - 0.12 * slot.t
+            y: -slot.travel * 0.6 * slot.outE
+            opacity: 1 - slot.outP
+            scale: 1 - 0.1 * slot.outE
             sourceComponent: slot.glyphFor(slot.prev)
             onLoaded: if (item.ch !== undefined) item.ch = Qt.binding(function() { return slot.prev })
           }
