@@ -166,11 +166,21 @@ DesignBase {
       saturation: 0.25
     }
   }
+  // The digit shapes, as a texture. A ShaderEffectSource with hideSource
+  // (rather than a hidden layer) keeps the item live: changes inside a
+  // hidden item never ask the window for a new frame, so the rolling digits
+  // only moved when something else (typing) happened to repaint.
+  ShaderEffectSource {
+    id: digitsTex
+    anchors.fill: parent
+    sourceItem: digits
+    hideSource: true
+    live: true
+    visible: false
+  }
   Item {
     id: digits
     anchors.fill: parent
-    visible: false
-    layer.enabled: true
     // Glyph by glyph, at the reference's measurements (cap height 204 px at
     // 1080p, centred on the screen). The "1" and the colon are drawn; the
     // other digits come from the rounded font, thickened a little.
@@ -324,7 +334,7 @@ DesignBase {
     // A faint soft shadow under the digits.
     MultiEffect {
       anchors.fill: parent
-      source: digits
+      source: digitsTex
       autoPaddingEnabled: false
       blurEnabled: true
       blur: 0.6
@@ -338,7 +348,7 @@ DesignBase {
       anchors.fill: parent
       source: glass
       maskEnabled: true
-      maskSource: digits
+      maskSource: digitsTex
       maskThresholdMin: 0.5
       maskSpreadAtMin: 1.0
     }
