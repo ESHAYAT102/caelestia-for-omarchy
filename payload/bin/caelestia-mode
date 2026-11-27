@@ -195,8 +195,15 @@ set_lock_design() {  # set_lock_design <id|"">; empty removes the selection
 }
 enter_island_lock() {
   [[ -d $lock_dir && -f $lock_design_src ]] || return 0
-  install -m 644 "$lock_design_src" "$lock_dir/MacOS.qml"
+  local design
+  for design in "$(dirname "$lock_design_src")"/*.qml; do
+    install -m 644 "$design" "$lock_dir/$(basename "$design")"
+  done
   patch_lock_blank on
+  # A caelestia design already picked (Aurora, Island...) is kept.
+  case "$(jq -r '.design // ""' "$lock_settings" 2>/dev/null)" in
+    my-macos|my-aurora|my-island|my-constellation|my-glass) return 0 ;;
+  esac
   if [[ ! -e $lock_design_prev ]]; then
     jq -r '.design // ""' "$lock_settings" 2>/dev/null > "$lock_design_prev" || : > "$lock_design_prev"
     # Never remember the macOS design itself as the one to restore.

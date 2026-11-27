@@ -187,7 +187,14 @@ install_payload "$ROOT/payload/island/ReminderView.qml" "$PREFIX/island/Reminder
 install_payload "$ROOT/payload/island/LyricsSection.qml" "$PREFIX/island/LyricsSection.qml"
 install_payload "$ROOT/payload/island/PluginPicker.qml" "$PREFIX/island/PluginPicker.qml"
 install_payload "$ROOT/payload/island/patch-island.py" "$PREFIX/island/patch-island.py" 755
-install_payload "$ROOT/payload/lock/MacOS.qml" "$PREFIX/lock/MacOS.qml"
+# Lock screen designs for the Lock Designs plugin (macOS, Aurora, Island,
+# Constellation, Glass). They go into its designs folder so the picker lists them.
+for design in "$ROOT"/payload/lock/*.qml; do
+  install_payload "$design" "$PREFIX/lock/$(basename "$design")"
+  if [[ -d $HOME/.config/omarchy/lock-designs ]]; then
+    install_payload "$design" "$HOME/.config/omarchy/lock-designs/$(basename "$design")"
+  fi
+done
 install_payload "$ROOT/payload/polkit/PolkitAgent.qml" "$PREFIX/polkit/PolkitAgent.qml"
 install_payload "$ROOT/payload/shell/sudo-island.sh" "$PREFIX/shell/sudo-island.sh"
 install_payload "$ROOT/payload/bin/caelestia-askpass" "$HOME/.local/bin/caelestia-askpass" 755
