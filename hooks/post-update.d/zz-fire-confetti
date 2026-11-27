@@ -1,0 +1,36 @@
+#!/bin/bash
+# Confetti once the whole update is done, not in the middle of it. Hooks run
+# alphabetically (hence zz-), but omarchy-update keeps going after them (mise,
+# AUR packages, boot checks), so this waits in the background until the
+# update reaches its reboot prompt or exits, then fires.
+
+# The omarchy-update this hook was started by, if any.
+update_pid=""
+pid=$$
+while [[ $pid -gt 1 ]]; do
+  pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
+  [[ -z $pid ]] && break
+  # The process running the omarchy-update script itself (directly or as
+  # "bash .../omarchy-update"), nearest one up.
+  read -r a0 a1 _ < <(ps -o args= -p "$pid" 2>/dev/null)
+  if [[ ${a0##*/} == omarchy-update || ( ${a0##*/} == bash && ${a1##*/} == omarchy-update ) ]]; then
+    update_pid=$pid
+    break
+  fi
+done
+
+if [[ -z $update_pid ]]; then
+  confetti-fire
+  exit 0
+fi
+
+setsid -f bash -c '
+  upd=$1
+  for _ in $(seq 1 3600); do                     # give up waiting after ~30 min
+    kill -0 "$upd" 2>/dev/null || break          # the update finished
+    pgrep -f "[o]marchy-update-restart --reboot-only" >/dev/null && break  # at the reboot prompt
+    sleep 0.5
+  done
+  confetti-fire
+' _ "$update_pid" >/dev/null 2>&1 </dev/null
+exit 0
