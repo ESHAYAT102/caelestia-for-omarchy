@@ -41,7 +41,7 @@ DesignBase {
   readonly property string timeText: {
     var h = lock.now.getHours()
     if (!lock.h24) h = h % 12 === 0 ? 12 : h % 12
-    return h + ":" + Qt.formatDateTime(lock.now, "mm")
+    return h + ":" + Qt.formatDateTime(lock.now, "mm:ss")
   }
   readonly property int typed: lock.passwordText.length
 
@@ -186,10 +186,15 @@ DesignBase {
           readonly property string next: index + 1 < lock.timeText.length ? lock.timeText.charAt(index + 1) : ""
           readonly property real gap: next === "" ? 0
             : (modelData === ":" ? 18 : next === ":" ? 20 : (modelData === "1" || next === "1") ? 14 : 3) * lock.k
-          width: glyph.width + gap
+          // The seconds sit in fixed slots, so the clock doesn't shift
+          // sideways every time they tick.
+          readonly property bool fixedSlot: index >= lock.timeText.length - 2
+          readonly property real slotW: fixedSlot ? 172 * lock.k : glyph.width
+          width: slotW + gap
           height: 204 * lock.k
           Loader {
             id: glyph
+            x: (slot.slotW - width) / 2
             sourceComponent: slot.modelData === "1" ? one : slot.modelData === ":" ? colon : digit
             onLoaded: if (item.ch !== undefined) item.ch = slot.modelData
           }
