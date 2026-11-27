@@ -43,6 +43,14 @@ DesignBase {
     if (!lock.h24) h = h % 12 === 0 ? 12 : h % 12
     return h + ":" + Qt.formatDateTime(lock.now, "mm:ss")
   }
+  // Always eight slots, h h : m m : s s. With a one-digit hour the first
+  // slot is empty and folds to nothing, so going from 9 to 10 grows the
+  // clock smoothly (and rolls the new digit in) instead of rebuilding it.
+  readonly property var clockChars: {
+    var t = lock.timeText
+    if (t.length === 7) t = " " + t
+    return t.split("").map(function(c) { return c === " " ? "" : c })
+  }
   readonly property int typed: lock.passwordText.length
 
   // The Island's own settings, so the lock starts from the notch exactly as
@@ -190,17 +198,19 @@ DesignBase {
       Repeater {
         // One slot per position (not per character), so a slot lives on
         // while its digit changes and can animate the change.
-        model: lock.timeText.length
+        model: 8
         delegate: Item {
           id: slot
           required property int index
-          readonly property string ch: lock.timeText.charAt(index)
-          readonly property string next: lock.timeText.charAt(index + 1)
-          readonly property real gap: next === "" ? 0
-            : (ch === ":" ? 18 : next === ":" ? 20 : 3) * lock.k
+          readonly property string ch: lock.clockChars[index] || ""
+          readonly property string next: lock.clockChars[index + 1] || ""
           // Every digit sits in the same fixed slot (the colons in their
-          // own), so a narrow 1 never moves the clock sideways.
-          readonly property real slotW: ch === ":" ? 60 * lock.k : 172 * lock.k
+          // own), so a narrow 1 never moves the clock sideways; an empty
+          // slot (a one-digit hour) folds away, animated.
+          property real slotW: ch === "" ? 0 : ch === ":" ? 60 * lock.k : 172 * lock.k
+          property real gap: ch === "" || index === 7 ? 0 : (ch === ":" ? 18 : next === ":" ? 20 : 3) * lock.k
+          Behavior on slotW { NumberAnimation { duration: 480; easing.type: Easing.InOutCubic } }
+          Behavior on gap { NumberAnimation { duration: 480; easing.type: Easing.InOutCubic } }
           width: slotW + gap
           height: 204 * lock.k
 
@@ -228,7 +238,7 @@ DesignBase {
             target: slot; property: "t"; from: 0; to: 1
             duration: 560; easing.type: Easing.Linear
           }
-          function glyphFor(c) { return c === "1" ? one : c === ":" ? colon : digit }
+          function glyphFor(c) { return c === "" ? null : c === "1" ? one : c === ":" ? colon : digit }
           Loader {
             id: cur
             x: (slot.slotW - width) / 2
