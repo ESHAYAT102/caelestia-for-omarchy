@@ -54,6 +54,33 @@ DesignBase {
   }
   readonly property int typed: lock.passwordText.length
 
+  // ----- Typing -----
+  // The row of dots, the pill's width and its growth all follow two springs, so
+  // they move as one body, and a key struck mid-move only bends the motion
+  // instead of restarting it:
+  //   dotCount  how many dots there are, in between whole numbers while one
+  //             buds off the end of the row (or sinks back into it)
+  //   merge     0 = a row, 1 = all drawn together into one, on submit
+  property int heldDots: 0          // the row as it was when submitted
+  property bool submitted: false
+  readonly property bool checking: lock.authenticatingPassword || lock.leaving
+  onTypedChanged: if (typed > 0) { heldDots = Math.min(typed, 40); submitted = false }
+  onCheckingChanged: if (checking) submitted = true
+  property real dotCount: checking ? heldDots : Math.min(typed, 40)
+  Behavior on dotCount { SpringAnimation { spring: 5; damping: 0.45; epsilon: 0.001 } }
+  property real merge: checking || submitted && typed === 0 ? 1 : 0
+  Behavior on merge { SpringAnimation { spring: 5; damping: 0.45; epsilon: 0.001 } }
+  // While the password is checked, the one dot breathes.
+  property real pulse: 0
+  SequentialAnimation {
+    running: lock.authenticatingPassword
+    loops: Animation.Infinite
+    onRunningChanged: if (!running) pulseOff.restart()
+    NumberAnimation { target: lock; property: "pulse"; to: 1; duration: 360; easing.type: Easing.InOutSine }
+    NumberAnimation { target: lock; property: "pulse"; to: 0; duration: 360; easing.type: Easing.InOutSine }
+  }
+  NumberAnimation { id: pulseOff; target: lock; property: "pulse"; to: 0; duration: 200; easing.type: Easing.OutCubic }
+
   // The Island's own settings, so the lock starts from the notch exactly as
   // it sits on the desktop (its clock, its font, notch or floating).
   property var island: ({})
@@ -876,7 +903,7 @@ DesignBase {
   readonly property real pk: k * 1.4
   readonly property real pillY1: 42 * k
   readonly property real pillH1: 32 * pk
-  readonly property real lockedW: Math.max(51, (lock.authenticatingPassword || lock.leaving) ? 51 : 24 + 12 * Math.min(lock.typed, 40)) * pk
+  readonly property real lockedW: (Math.max(51, 24 + 12 * lock.dotCount) * (1 - lock.merge) + 51 * lock.merge) * pk
 
   TextMetrics {
     id: notchMetrics
@@ -905,13 +932,10 @@ DesignBase {
   Item {
     id: pillBox
     visible: lock.geometryReady
-    property real lockedWidth: lock.lockedW
-    Behavior on lockedWidth { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
     readonly property real s: lock.settle
-    // Grows a little once you start typing, and back when it is empty again.
-    property real grow: lock.typed > 0 && !lock.authenticatingPassword && !lock.leaving ? 1 : 0
-    Behavior on grow { NumberAnimation { duration: 260; easing.type: Easing.OutBack; easing.overshoot: 1.6 } }
-    readonly property real baseW: lock.startW + (pillBox.lockedWidth + 12 * lock.pk * grow - lock.startW) * s
+    // Grows a little with the first dot, and back when it is empty again.
+    readonly property real grow: Math.max(0, Math.min(1, lock.dotCount)) * (1 - lock.merge)
+    readonly property real baseW: lock.startW + (lock.lockedW + 12 * lock.pk * grow - lock.startW) * s
     readonly property real baseH: lock.startH + (lock.pillH1 + 8 * lock.pk * grow - lock.startH) * s
     // During a face scan: a rounded square around the animation.
     width: baseW + (110 * lock.pk - baseW) * lock.faceT
@@ -923,11 +947,11 @@ DesignBase {
     QtObject { id: nudge; property real x: 0 }
     SequentialAnimation {
       id: shake
-      NumberAnimation { target: nudge; property: "x"; from: 0; to: -12 * lock.pk; duration: 50 }
-      NumberAnimation { target: nudge; property: "x"; from: -12 * lock.pk; to: 10 * lock.pk; duration: 70 }
-      NumberAnimation { target: nudge; property: "x"; from: 10 * lock.pk; to: -6 * lock.pk; duration: 60 }
-      NumberAnimation { target: nudge; property: "x"; from: -6 * lock.pk; to: 3 * lock.pk; duration: 50 }
-      NumberAnimation { target: nudge; property: "x"; from: 3 * lock.pk; to: 0; duration: 40 }
+      NumberAnimation { target: nudge; property: "x"; from: 0; to: -12 * lock.pk; duration: 50; easing.type: Easing.InOutSine }
+      NumberAnimation { target: nudge; property: "x"; from: -12 * lock.pk; to: 10 * lock.pk; duration: 70; easing.type: Easing.InOutSine }
+      NumberAnimation { target: nudge; property: "x"; from: 10 * lock.pk; to: -6 * lock.pk; duration: 60; easing.type: Easing.InOutSine }
+      NumberAnimation { target: nudge; property: "x"; from: -6 * lock.pk; to: 3 * lock.pk; duration: 50; easing.type: Easing.InOutSine }
+      NumberAnimation { target: nudge; property: "x"; from: 3 * lock.pk; to: 0; duration: 40; easing.type: Easing.InOutSine }
     }
     Connections {
       target: lock
@@ -1003,7 +1027,7 @@ DesignBase {
       id: padlock
       anchors.centerIn: parent
       width: 11 * lock.pk; height: 13 * lock.pk
-      property real shown: lock.typed === 0 && !lock.authenticatingPassword && !lock.leaving && lock.facePhase === "idle" && !lock.faceOffered ? 1 : 0
+      property real shown: lock.typed === 0 && !lock.authenticatingPassword && !lock.leaving && lock.facePhase === "idle" && !lock.faceOffered && lock.dotCount < 0.35 ? 1 : 0
       Behavior on shown { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
       readonly property real r: Math.max(0, Math.min(1, (pillBox.s - 0.45) / 0.55))
       readonly property real re: r * r * (3 - 2 * r)
@@ -1041,7 +1065,7 @@ DesignBase {
       anchors.centerIn: parent
       width: 17 * lock.pk; height: 17 * lock.pk
       ink: lock.cream
-      property real shown: lock.typed === 0 && !lock.authenticatingPassword && !lock.leaving && lock.facePhase === "idle" && lock.faceOffered ? 1 : 0
+      property real shown: lock.typed === 0 && !lock.authenticatingPassword && !lock.leaving && lock.facePhase === "idle" && lock.faceOffered && lock.dotCount < 0.35 ? 1 : 0
       Behavior on shown { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
       readonly property real r: Math.max(0, Math.min(1, (pillBox.s - 0.45) / 0.55))
       readonly property real re: r * r * (3 - 2 * r)
@@ -1058,38 +1082,32 @@ DesignBase {
       scale: 0.6 + 0.4 * lock.faceT
     }
 
-    // The dots. Every slot exists, so a new dot grows in from small and dim
-    // while the others glide over to keep the row centred; on submit they
-    // grey and drift off to the right as the pill closes behind them.
+    // The dots. Each new one buds off the end of the row and slides out to its
+    // place while the others make room; deleting sinks it back in. On submit
+    // they draw together into one, which breathes while the password is
+    // checked, and melts away if it was wrong.
     Item {
       id: dotRow
       anchors.fill: parent
-      readonly property int n: Math.min(lock.typed, 40)
-      readonly property bool closing: lock.authenticatingPassword || lock.leaving
-      property real drift: closing ? 26 * lock.pk : 0
-      Behavior on drift { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-      opacity: closing || lock.facePhase !== "idle" ? 0 : 1
-      Behavior on opacity { NumberAnimation { duration: 170; easing.type: Easing.InQuad } }
+      opacity: lock.leaving || lock.facePhase !== "idle" ? 0 : 1
+      Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutSine } }
       Repeater {
         model: 40
         delegate: Rectangle {
-          id: dot
           required property int index
-          readonly property bool on: index < dotRow.n
+          // How much of this dot there is yet.
+          readonly property real p: Math.max(0, Math.min(1, lock.dotCount - index))
           readonly property real pitch: (12 + 1.5 * pillBox.grow) * lock.pk
           readonly property real d: (6 + pillBox.grow) * lock.pk
+          // Its place in the centred row, in pitches from the middle.
+          readonly property real slot: Math.max(0, Math.min(index, lock.dotCount - 1)) - (Math.max(1, lock.dotCount) - 1) / 2
+          visible: p > 0.001
           width: d; height: d; radius: d / 2
           color: lock.cream
+          x: dotRow.width / 2 + slot * pitch * (1 - lock.merge) - d / 2
           y: (dotRow.height - d) / 2
-          // Slot position in a centred row of n dots; a dot leaving stays
-          // where the row's end was.
-          property real slotX: dotRow.width / 2 - (Math.max(dotRow.n, index + 1) - 1) * pitch / 2 + index * pitch - d / 2
-          x: slotX + dotRow.drift
-          Behavior on slotX { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
-          opacity: on ? 1 : 0
-          scale: on ? 1 : 0.3
-          Behavior on opacity { NumberAnimation { duration: dot.on ? 110 : 90; easing.type: Easing.OutQuad } }
-          Behavior on scale { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+          scale: p * (1 + 0.75 * lock.pulse * lock.merge)
+          opacity: Math.min(1, p * 1.8)
         }
       }
     }
