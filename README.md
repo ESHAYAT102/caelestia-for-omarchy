@@ -21,7 +21,7 @@ The **Motion** page in Caelestia Settings (under Appearance) controls spring pre
 Run the one-command installer:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ESHAYAT102/caelestia-for-omarchy/main/scripts/install.sh | sh
+curl -fsSL https://get.eshayat.com/caelestia/scripts/install.sh | sh
 ```
 
 It clones or updates the repository at:
@@ -35,13 +35,13 @@ The installer builds Caelestia and M3Shapes into `~/.local/share/caelestia-shell
 To reuse an existing private build:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ESHAYAT102/caelestia-for-omarchy/main/scripts/install.sh | sh -s -- --skip-build
+curl -fsSL https://get.eshayat.com/caelestia/scripts/install.sh | sh -s -- --skip-build
 ```
 
 ## Update configuration without rebuilding
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ESHAYAT102/caelestia-for-omarchy/main/scripts/update.sh | sh
+curl -fsSL https://get.eshayat.com/caelestia/scripts/update.sh | sh
 ```
 
 This updates both repository checkouts, runs the dotfiles repository's `install.sh --all`, and reapplies all Caelestia QML, configuration, keybinding overlays, helpers, hooks, and service files without rebuilding Caelestia or M3Shapes.
@@ -83,13 +83,13 @@ Island mode also switches the lock screen to a macOS-style design (`payload/lock
 Remove the integration while leaving the private build available for reuse:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ESHAYAT102/caelestia-for-omarchy/main/scripts/uninstall.sh | sh
+curl -fsSL https://get.eshayat.com/caelestia/scripts/uninstall.sh | sh
 ```
 
 Also remove the private Caelestia build, config, and state:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ESHAYAT102/caelestia-for-omarchy/main/scripts/uninstall.sh | sh -s -- --purge
+curl -fsSL https://get.eshayat.com/caelestia/scripts/uninstall.sh | sh -s -- --purge
 ```
 
 ## Repository layout

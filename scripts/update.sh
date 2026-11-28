@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 set -eu
 
-repo_url="https://gitlab.eshayat.com/eshayat/caelestia.git"
+repo_url="https://get.eshayat.com/caelestia.git"
 install_dir="${XDG_CONFIG_HOME:-${HOME}/.config}/caelestia-for-omarchy"
 
 if [ "$(id -u)" -eq 0 ]; then
