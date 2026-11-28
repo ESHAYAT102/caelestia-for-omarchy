@@ -335,7 +335,7 @@ patch(os.path.join(plugin, "Service.qml"), [
 #   omarchy-shell call that took longer than the grab itself;
 # * SUPER + L also reaches the service as a Hyprland global shortcut, without
 #   waiting for a script to start;
-# * a design is compiled once per version of its file, not on every lock.
+# * a design is compiled once per version of its content (see below).
 SHOT_CMD_FAST = ('umask 077; d="$1"; n="$2"; g="$3"; shift 3; rm -rf "$d"; mkdir -p "$d"; '
             'printf %s "$g" >"$d/island.json"; '
             'for o in "$@"; do grim -t ppm -o "$o" "$d/$o-$n.ppm.part" && mv "$d/$o-$n.ppm.part" "$d/$o-$n.ppm" & done; wait')
@@ -364,16 +364,6 @@ patch(os.path.join(plugin, "Service.qml"), [
      "  IpcHandler {\n    target: \"lock\"\n"),
 ])
 
-patch(os.path.join(plugin, "LockHost.qml"), [
-    ("component.createObject(stage)",
-     "      var created = Qt.createQmlObject(code, stage, fileUrl(livePath))\n",
-     "      // caelestia: compiled once per version of the file. If that fails, the\n"
-     "      // line after it fails too, and says why.\n"
-     "      var component = Qt.createComponent(fileUrl(livePath) + \"?v=\" + Qt.md5(code))\n"
-     "      var created = component.status === Component.Ready ? component.createObject(stage) : null\n"
-     "      if (!created) created = Qt.createQmlObject(code, stage, fileUrl(livePath))\n"),
-])
-
 # The first lock after the shell starts also loads what the design imports
 # (~170 ms of waiting), so that happens in the background shortly after boot.
 patch(os.path.join(plugin, "Service.qml"), [
@@ -388,4 +378,63 @@ patch(os.path.join(plugin, "Service.qml"), [
      "    if (root.activeDesignPath) root.warmDesign = Qt.createComponent(encodeURI(\"file://\" + root.activeDesignPath), Component.Asynchronous)\n"
      "  }\n"
      "  function prefetchActiveMedia() {\n"),
+])
+
+# A design is compiled from the text just read, wrapped in a Component, which
+# the service keeps: later locks only create it, and an edited file is a new
+# text, so it is compiled afresh. (An earlier version asked the engine to cache
+# by URL; the shell went on showing the first version it had loaded.)
+UPSTREAM_CREATE = "      var created = Qt.createQmlObject(code, stage, fileUrl(livePath))\n"
+URL_CACHE = (
+    "      // caelestia: compiled once per version of the file. If that fails, the\n"
+    "      // line after it fails too, and says why.\n"
+    "      var component = Qt.createComponent(fileUrl(livePath) + \"?v=\" + Qt.md5(code))\n"
+    "      var created = component.status === Component.Ready ? component.createObject(stage) : null\n"
+    "      if (!created) created = Qt.createQmlObject(code, stage, fileUrl(livePath))\n")
+lock_host = os.path.join(plugin, "LockHost.qml")
+if os.path.isfile(lock_host):
+    s = open(lock_host).read()
+    if URL_CACHE in s:
+        open(lock_host + ".tmp", "w").write(s.replace(URL_CACHE, UPSTREAM_CREATE))
+        os.replace(lock_host + ".tmp", lock_host)
+
+patch(lock_host, [
+    ("property var designStore",
+     "  property int faceFailures: 0\n",
+     "  property int faceFailures: 0\n"
+     "  property var designStore: null  // caelestia: where compiled designs are kept\n"),
+    ("function createDesign(",
+     "  function rebuild() {\n",
+     "  // caelestia: from the kept Component for exactly this text, or null.\n"
+     "  function createDesign(code) {\n"
+     "    if (!designStore) return null\n"
+     "    try {\n"
+     "      var key = Qt.md5(livePath + \"\\n\" + code)\n"
+     "      var component = designStore.designComponents[key]\n"
+     "      if (!component) {\n"
+     "        // The root element becomes the Component's, on the same line.\n"
+     "        var wrapped = code.replace(/^([A-Z]\\w*\\s*\\{)/m, \"Component { $1\") + \"\\n}\\n\"\n"
+     "        component = designStore.compileDesign(wrapped, fileUrl(livePath))\n"
+     "        designStore.designComponents[key] = component\n"
+     "      }\n"
+     "      return component.createObject(stage)\n"
+     "    } catch (e) { return null }  // compiled plainly instead, which says why\n"
+     "  }\n\n"
+     "  function rebuild() {\n"),
+    ("createDesign(code) ||",
+     UPSTREAM_CREATE,
+     "      var created = createDesign(code) || Qt.createQmlObject(code, stage, fileUrl(livePath))\n"),
+])
+patch(os.path.join(plugin, "Service.qml"), [
+    ("property var designComponents",
+     "  property var warmDesign: null\n",
+     "  property var warmDesign: null\n"
+     "  property var designComponents: ({})  // compiled designs, by their text\n"
+     "  // Compiled here, not by the lock surface: a Component stops working once\n"
+     "  // whatever made it is gone.\n"
+     "  function compileDesign(code, url) { return Qt.createQmlObject(code, root, url) }\n"),
+    ("designStore: root",
+     "        onFaceRequested: root.startFace()\n",
+     "        onFaceRequested: root.startFace()\n"
+     "        designStore: root\n"),
 ])
