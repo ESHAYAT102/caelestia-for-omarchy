@@ -136,10 +136,9 @@ DesignBase {
   // Ending on the bare clock: draw it, as the island will.
   readonly property bool endsAtRest: !endIsland || Math.abs(endIsland.w - notchW) < 2 && Math.abs(endIsland.h - notchH) < 2
 
-  // Timed off the reference at 60 fps:
-  //   0-150 ms   the wallpaper dims
-  //   ~190 ms    the time leaves the notch, which drops into the pill (~140 ms)
-  //   210-430 ms the clock grows from just under the pill to the middle
+  // Locking: the desktop blurs away, the notch drops into the pill and the
+  // clock grows from just under it to the middle, all at once, under half a
+  // second from first frame to rest (see intro below).
   // Unlock (also off the reference): the dots grey and drift off as the pill
   // shrinks, the clock flies up into it, and it rises back into the notch.
   property real dim: 0      // 0 = desktop, 1 = dimmed
@@ -152,39 +151,32 @@ DesignBase {
   property string desktopPath: ""
   property real reveal: 0   // 0 = the desktop, 1 = the lock screen
   readonly property bool hasDesktop: desktopShot.status === Image.Ready
-  // Start once the design is really on screen: it is built a few frames
-  // before the compositor shows the lock, and starting at creation skipped
-  // the first part of the animation. The fallback covers a window that never
-  // reports a frame.
+  // Start with the first frame the design is really on screen: it is built
+  // before the compositor shows it, and starting at creation skipped the first
+  // part of the animation. The fallback covers a window that never reports a
+  // frame.
   property bool introStarted: false
-  onGeometryReadyChanged: if (geometryReady && introKick.pending) { introKick.pending = false; introKick.start() }
-  function startIntro() { if (!geometryReady) { introKick.pending = true; return }
-    if (!introStarted && !leaving) { introStarted = true; introFallback.stop(); intro.start() } }
+  property bool framed: false
+  onGeometryReadyChanged: if (framed) startIntro()
+  function startIntro() {
+    if (geometryReady && !introStarted && !leaving) { introStarted = true; introFallback.stop(); intro.start() } }
   Connections {
     target: lock.Window.window
     ignoreUnknownSignals: true
-    function onFrameSwapped() { if (!lock.introStarted) introKick.start() }
+    function onFrameSwapped() { if (!lock.introStarted) { lock.framed = true; lock.startIntro() } }
   }
-  // One more frame after the first, so the surface is mapped and shown.
-  Timer { id: introKick; property bool pending: false; interval: 34; onTriggered: lock.startIntro() }
-  Timer { id: introFallback; interval: 500; running: true; onTriggered: lock.startIntro() }
-  SequentialAnimation {
+  Timer { id: introFallback; interval: 500; running: true; onTriggered: { lock.framed = true; lock.startIntro() } }
+  // Everything moves from the first frame and eases out: no wait, and no slow
+  // start that looks like one. The clock leaves once the pill is on its way.
+  ParallelAnimation {
     id: intro
-    PauseAnimation { duration: 40 }
-    ParallelAnimation {
-      NumberAnimation { target: lock; property: "reveal"; to: 1; duration: lock.hasDesktop ? 850 : 0; easing.type: Easing.InOutCubic }
-      SequentialAnimation {
-        PauseAnimation { duration: lock.hasDesktop ? 480 : 0 }
-        NumberAnimation { target: lock; property: "dim"; to: 1; duration: 300; easing.type: Easing.InOutQuad }
-        ParallelAnimation {
-          NumberAnimation { target: lock; property: "settle"; to: 1; duration: 620; easing.type: Easing.InOutCubic }
-          SequentialAnimation {
-            PauseAnimation { duration: 320 }
-            ScriptAction { script: lock.flying = true }
-            NumberAnimation { target: lock; property: "fly"; to: 1; duration: 640; easing.type: Easing.InOutCubic }
-          }
-        }
-      }
+    NumberAnimation { target: lock; property: "reveal"; to: 1; duration: lock.hasDesktop ? 420 : 0; easing.type: Easing.OutCubic }
+    NumberAnimation { target: lock; property: "dim"; to: 1; duration: 260; easing.type: Easing.OutCubic }
+    NumberAnimation { target: lock; property: "settle"; to: 1; duration: 380; easing.type: Easing.OutCubic }
+    SequentialAnimation {
+      PauseAnimation { duration: 90 }
+      ScriptAction { script: lock.flying = true }
+      NumberAnimation { target: lock; property: "fly"; to: 1; duration: 420; easing.type: Easing.OutCubic }
     }
   }
   // The unlock hand-off: the host waits for unlockFinished().
@@ -234,7 +226,7 @@ DesignBase {
   property var islandLive: null
   Process {
     id: liveIsland
-    command: ["omarchy-shell", "guilhermerisu.island", "lockGeometry"]
+    command: ["omarchy-shell", "caelestia.island", "lockGeometry"]
     stdout: StdioCollector {
       onStreamFinished: {
         try {

@@ -328,3 +328,64 @@ patch(os.path.join(plugin, "Service.qml"), [
      "        onFaceRequested: root.startFace()\n"),
 ])
 
+
+# --- Locking at once --------------------------------------------------------------
+# Everything between the key and the first frame of the animation:
+# * the island's shape is asked for inside the shell, not through an
+#   omarchy-shell call that took longer than the grab itself;
+# * SUPER + L also reaches the service as a Hyprland global shortcut, without
+#   waiting for a script to start;
+# * a design is compiled once per version of its file, not on every lock.
+SHOT_CMD_FAST = ('umask 077; d="$1"; n="$2"; g="$3"; shift 3; rm -rf "$d"; mkdir -p "$d"; '
+            'printf %s "$g" >"$d/island.json"; '
+            'for o in "$@"; do grim -t ppm -o "$o" "$d/$o-$n.ppm.part" && mv "$d/$o-$n.ppm.part" "$d/$o-$n.ppm" & done; wait')
+patch(os.path.join(plugin, "Service.qml"), [
+    ("root.islandGeometry()]",
+     repr(SHOT_CMD) + ', "_", root.desktopShotDir, root.nextDesktopShotSerial()]',
+     repr(SHOT_CMD_FAST) + ', "_", root.desktopShotDir, root.nextDesktopShotSerial(), root.islandGeometry()]'),
+    ("function islandGeometry",
+     "  property double desktopShotSerial: 0\n",
+     "  // The island's shape right now; nothing if the island can't say.\n"
+     "  function islandGeometry() {\n"
+     "    try { var r = IpcRegistry.call(\"caelestia.island\", \"lockGeometry\", []); return r.ran ? r.output : \"\" }\n"
+     "    catch (e) { return \"\" }\n"
+     "  }\n"
+     "  property double desktopShotSerial: 0\n"),
+    ('name: "lock"\n    description',
+     "  IpcHandler {\n    target: \"lock\"\n",
+     "  // caelestia: SUPER + L straight from Hyprland. The script bound to the same\n"
+     "  // key runs too, arrives later and finds the screen already locking.\n"
+     "  GlobalShortcut {\n"
+     "    appid: \"caelestia\"\n"
+     "    name: \"lock\"\n"
+     "    description: \"Lock screen\"\n"
+     "    onPressed: if (!root.locked) root.beginLock()\n"
+     "  }\n\n"
+     "  IpcHandler {\n    target: \"lock\"\n"),
+])
+
+patch(os.path.join(plugin, "LockHost.qml"), [
+    ("component.createObject(stage)",
+     "      var created = Qt.createQmlObject(code, stage, fileUrl(livePath))\n",
+     "      // caelestia: compiled once per version of the file. If that fails, the\n"
+     "      // line after it fails too, and says why.\n"
+     "      var component = Qt.createComponent(fileUrl(livePath) + \"?v=\" + Qt.md5(code))\n"
+     "      var created = component.status === Component.Ready ? component.createObject(stage) : null\n"
+     "      if (!created) created = Qt.createQmlObject(code, stage, fileUrl(livePath))\n"),
+])
+
+# The first lock after the shell starts also loads what the design imports
+# (~170 ms of waiting), so that happens in the background shortly after boot.
+patch(os.path.join(plugin, "Service.qml"), [
+    ("root.prewarmDesign()",
+     "    onTriggered: { warmup.active = true; root.prefetchActiveMedia() }\n",
+     "    onTriggered: { warmup.active = true; root.prefetchActiveMedia(); root.prewarmDesign() }\n"),
+    ("function prewarmDesign",
+     "  function prefetchActiveMedia() {\n",
+     "  // caelestia: kept, so what it loaded stays loaded.\n"
+     "  property var warmDesign: null\n"
+     "  function prewarmDesign() {\n"
+     "    if (root.activeDesignPath) root.warmDesign = Qt.createComponent(encodeURI(\"file://\" + root.activeDesignPath), Component.Asynchronous)\n"
+     "  }\n"
+     "  function prefetchActiveMedia() {\n"),
+])

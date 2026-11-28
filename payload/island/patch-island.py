@@ -819,6 +819,23 @@ if os.path.isfile(island_qml):
   if s != orig:
     write(island_qml, s)
 
+# The same, as a ShellIpc the lock service can call inside the shell: asking
+# through omarchy-shell started a client on every lock, about 60 ms of delay.
+if os.path.isfile(island_qml) and os.path.isfile("/usr/share/omarchy/shell/Commons/ShellIpc.qml"):
+  s = read(island_qml)
+  handler = '  IpcHandler {\n    target: "guilhermerisu.island"\n'
+  squircle = 'import "components/Squircle.js" as Squircle\n'
+  if 'target: "caelestia.island"' not in s and handler in s and squircle in s:
+    s = s.replace(squircle, squircle + "import qs.Commons as OmarchyCommons  // caelestia\n", 1)
+    s = s.replace(handler,
+      "  // caelestia: lockGeometry() again, for callers inside the shell.\n"
+      "  OmarchyCommons.ShellIpc {\n"
+      '    target: "caelestia.island"\n'
+      "    function lockGeometry(): string { return caelestiaIslandIpc.lockGeometry() }\n"
+      "  }\n\n"
+      '  IpcHandler {\n    id: caelestiaIslandIpc\n    target: "guilhermerisu.island"\n', 1)
+    write(island_qml, s)
+
 # --- a tighter resting pill ------------------------------------------------------------
 # In pill style (not the notch) the idle island hugged the clock loosely; it
 # now leaves an even margin either side of the time. The workspace pill's

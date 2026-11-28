@@ -40,3 +40,7 @@ o.bind("SUPER + U", "Update Omarchy", "omarchy-launch-floating-terminal-with-pre
 -- SUPER + CTRL + T shows the Tailscale devices in the island.
 hl.unbind("SUPER + CTRL + T")
 o.bind("SUPER + CTRL + T", "Tailscale devices", "omarchy-shell guilhermerisu.island show tailscale")
+
+-- SUPER + L also tells the lock screen directly, so it starts the instant the
+-- key goes down; the Omarchy lock command on the same key still runs.
+o.bind("SUPER + L", nil, hl.dsp.global("caelestia:lock"))
