@@ -5,3 +5,4 @@ LOG.md
 state.md
 plan.md
 *.bak.*
+__pycache__/
