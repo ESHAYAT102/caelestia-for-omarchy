@@ -51,6 +51,7 @@ fi
 go -C "$ROOT" build -o "$HOME/.local/bin/caelestia-confetti" ./cmd/caelestia-confetti
 
 for file in "$ROOT"/payload/bin/*; do
+  [[ -f $file ]] || continue
   install_payload "$file" "$HOME/.local/bin/$(basename "$file")" 755
 done
 
