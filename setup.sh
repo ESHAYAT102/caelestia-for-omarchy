@@ -38,14 +38,18 @@ mkdir -p "$STATE" "$HOME/.local/bin" "$HOME/.local/share/icons/Caelestia-MacOS" 
 
 # The dotfiles installer replaces bindings.lua. Capture the user's live edits
 # before running it, and restore the same mode's bindings afterwards.
+# If setup stops before that, put them back: the next run would otherwise
+# capture the dotfiles version over the only copy of the user's edits.
 if [[ -f $HOME/.config/hypr/bindings.lua ]]; then
   current_mode="$(cat "$STATE/mode" 2>/dev/null || true)"
   if [[ $current_mode == caelestia ]] ||
      { [[ $current_mode != omarchy ]] && grep -q '^-- Caelestia-only overrides\.' "$HOME/.config/hypr/bindings.lua"; }; then
-    cp -a "$HOME/.config/hypr/bindings.lua" "$STATE/bindings.caelestia.lua"
+    captured_bindings="$STATE/bindings.caelestia.lua"
   else
-    cp -a "$HOME/.config/hypr/bindings.lua" "$STATE/bindings.omarchy.lua"
+    captured_bindings="$STATE/bindings.omarchy.lua"
   fi
+  cp -a "$HOME/.config/hypr/bindings.lua" "$captured_bindings"
+  trap 'cp -a "$captured_bindings" "$HOME/.config/hypr/bindings.lua"' EXIT
 fi
 
 go -C "$ROOT" build -o "$HOME/.local/bin/caelestia-confetti" ./cmd/caelestia-confetti
@@ -237,6 +241,7 @@ elif [[ $(cat "$STATE/mode" 2>/dev/null || true) == island ]]; then
 else
   cp -a "$STATE/bindings.caelestia.lua" "$HOME/.config/hypr/bindings.lua"
 fi
+trap - EXIT
 
 install_payload "$ROOT/hooks/theme-set.d/50-caelestia-scheme" "$HOME/.config/omarchy/hooks/theme-set.d/50-caelestia-scheme" 755
 # Renamed to zz-fire-confetti so it runs last; drop the old name.
